@@ -448,10 +448,17 @@ struct Server {
 
 impl Server {
     fn start(path: &std::path::Path, source: FakeSource, max_clients: usize) -> Server {
+        Server::start_with(path, source, max_clients, FakeAuth::new())
+    }
+    fn start_with(
+        path: &std::path::Path,
+        source: FakeSource,
+        max_clients: usize,
+        auth: Arc<dyn Authorizer>,
+    ) -> Server {
         let listener = Listener::bind(path, 0o666).unwrap();
         let stop = Arc::new(AtomicBool::new(false));
         let stop2 = stop.clone();
-        let auth: Arc<dyn Authorizer> = FakeAuth::new();
         let thread = std::thread::spawn(move || {
             serve_with(&listener, move || source.clone(), auth, fast_opts(), max_clients, stop2).unwrap();
         });
@@ -574,6 +581,29 @@ fn too_many_clients_are_turned_away() {
         assert!(Instant::now() < deadline);
         std::thread::sleep(Duration::from_millis(50));
     }
+    server.shutdown();
+    let _ = std::fs::remove_dir_all(path.parent().unwrap());
+}
+
+#[test]
+fn refused_clients_do_not_take_the_places_of_admitted_ones() {
+    let path = temp_socket("refused");
+    let auth = FakeAuth::new();
+    auth.admit.store(false, Ordering::SeqCst);
+    let server = Server::start_with(&path, FakeSource::new("e2e-refused"), 1, auth.clone());
+    // Three programs that are refused and keep the connection open.
+    let mut held = Vec::new();
+    for _ in 0..3 {
+        let c = Conn::connect(&path).unwrap();
+        // The refusal arrives: the service has judged this one.
+        let got = c.recv(Some(Duration::from_secs(2))).unwrap();
+        assert!(matches!(got, Some((Message::Error { code: ErrorCode::Unauthorized, .. }, _))));
+        held.push(c);
+    }
+    auth.admit.store(true, Ordering::SeqCst);
+    // The one that may connect still gets the only place.
+    assert!(ServiceClient::connect(&path, Duration::from_secs(2)).is_ok());
+    drop(held);
     server.shutdown();
     let _ = std::fs::remove_dir_all(path.parent().unwrap());
 }
