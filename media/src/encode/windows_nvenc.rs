@@ -23,7 +23,8 @@ use crate::types::*;
 
 const INPUT_RING_SIZE: usize = 4;
 const NVENCAPI_MAJOR_VERSION: u32 = 12;
-const NVENCAPI_MINOR_VERSION: u32 = 0;
+// Structures and their versions follow SDK 12.2 (driver 551 or newer).
+const NVENCAPI_MINOR_VERSION: u32 = 2;
 const NVENCAPI_VERSION: u32 = NVENCAPI_MAJOR_VERSION | (NVENCAPI_MINOR_VERSION << 24);
 const NV_ENC_SUCCESS: NvencStatus = 0;
 const NV_ENC_ERR_NEED_MORE_INPUT: NvencStatus = 10;
@@ -53,6 +54,13 @@ const NV_ENC_CODEC_HEVC_GUID: GUID = GUID::from_values(
 // NVENC accepts any supported preset GUID. We enumerate presets at runtime and
 // use the first one rather than pinning to a newer SDK-only GUID.
 const ZERO_GUID: GUID = GUID::from_values(0, 0, 0, [0; 8]);
+
+const NV_ENC_PRESET_P4_GUID: GUID = GUID::from_values(
+    0x90a7b826,
+    0xdf06,
+    0x4862,
+    [0xb9, 0xd2, 0xcd, 0x6d, 0x73, 0xa0, 0x86, 0x81],
+);
 
 type NvencStatus = u32;
 type NvencHandle = *mut c_void;
@@ -191,12 +199,24 @@ struct NvEncodeApiFunctionList {
         Option<unsafe extern "system" fn(NvencHandle, *mut NvEncRegisterResource) -> NvencStatus>,
     nv_enc_unregister_resource:
         Option<unsafe extern "system" fn(NvencHandle, NvEncRegisteredPtr) -> NvencStatus>,
-    nv_enc_reconfigure_encoder: NvencGenericFn,
+    nv_enc_reconfigure_encoder:
+        Option<unsafe extern "system" fn(NvencHandle, *mut NvEncReconfigureParams) -> NvencStatus>,
     reserved1: NvencGenericFn,
     nv_enc_create_mv_buffer: NvencGenericFn,
     nv_enc_destroy_mv_buffer: NvencGenericFn,
     nv_enc_run_motion_estimation_only: NvencGenericFn,
-    reserved2: [NvencGenericFn; 281],
+    // nvEncGetSequenceParamEx, nvEncRestoreEncoderState
+    reserved2: [NvencGenericFn; 2],
+    nv_enc_get_encode_preset_config_ex: Option<
+        unsafe extern "system" fn(
+            NvencHandle,
+            GUID,
+            GUID,
+            u32,
+            *mut NvEncPresetConfig,
+        ) -> NvencStatus,
+    >,
+    reserved3: [NvencGenericFn; 278],
 }
 
 #[repr(C)]
@@ -210,7 +230,9 @@ struct NvEncOpenEncodeSessionExParams {
     reserved2: [*mut c_void; 64],
 }
 
+/// `NV_ENC_INITIALIZE_PARAMS` of SDK 12.2 (1800 bytes, offsets asserted below).
 #[repr(C)]
+#[derive(Clone, Copy)]
 struct NvEncInitializeParams {
     version: u32,
     encode_guid: GUID,
@@ -221,17 +243,97 @@ struct NvEncInitializeParams {
     dar_height: u32,
     frame_rate_num: u32,
     frame_rate_den: u32,
-    flags: u32,
-    enable_output_in_vidmem: u32,
+    enable_encode_async: u32,
+    enable_ptd: u32,
+    /// reportSliceOffsets, enableSubFrameWrite, ... (bit fields, all 0).
+    bit_fields: u32,
     priv_data_size: u32,
+    reserved: u32,
     priv_data: *mut c_void,
-    encode_config: *mut c_void,
+    encode_config: *mut NvEncConfig,
     max_encode_width: u32,
     max_encode_height: u32,
-    max_me_hint_counts_per_block: [u32; 2],
-    reserved: [u32; 289],
+    max_me_hint_counts_per_block: [u32; 8],
+    tuning_info: u32,
+    buffer_format: u32,
+    num_state_buffers: u32,
+    output_stats_level: u32,
+    reserved1: [u32; 284],
     reserved2: [*mut c_void; 64],
 }
+
+/// `NV_ENC_CONFIG` (3584 bytes) as bytes: only the rate control fields are
+/// touched, at offsets asserted against the SDK header below.
+#[repr(C, align(8))]
+#[derive(Clone, Copy)]
+struct NvEncConfig {
+    raw: [u8; NV_ENC_CONFIG_SIZE],
+}
+
+impl NvEncConfig {
+    fn set_u32(&mut self, offset: usize, value: u32) {
+        self.raw[offset..offset + 4].copy_from_slice(&value.to_ne_bytes());
+    }
+
+    /// Constant bit rate of `bitrate_kbps` with a buffer of one frame.
+    fn set_constant_bitrate(&mut self, bitrate_kbps: u32, fps: u32) {
+        let bits_per_second = bitrate_kbps.saturating_mul(1000);
+        let frame_bits = bits_per_second / fps.max(1);
+        self.set_u32(NV_ENC_RC_OFFSET + NV_ENC_RC_MODE_OFFSET, NV_ENC_PARAMS_RC_CBR);
+        self.set_u32(NV_ENC_RC_OFFSET + NV_ENC_RC_AVERAGE_OFFSET, bits_per_second);
+        self.set_u32(NV_ENC_RC_OFFSET + NV_ENC_RC_MAX_OFFSET, bits_per_second);
+        self.set_u32(NV_ENC_RC_OFFSET + NV_ENC_RC_VBV_SIZE_OFFSET, frame_bits);
+        self.set_u32(NV_ENC_RC_OFFSET + NV_ENC_RC_VBV_DELAY_OFFSET, frame_bits);
+    }
+}
+
+/// `NV_ENC_PRESET_CONFIG` (5128 bytes).
+#[repr(C)]
+struct NvEncPresetConfig {
+    version: u32,
+    config: NvEncConfig,
+    reserved1: [u32; 255],
+    reserved2: [*mut c_void; 64],
+}
+
+/// `NV_ENC_RECONFIGURE_PARAMS` (1816 bytes).
+#[repr(C)]
+struct NvEncReconfigureParams {
+    version: u32,
+    re_init_encode_params: NvEncInitializeParams,
+    /// resetEncoder (bit 0), forceIDR (bit 1).
+    flags: u32,
+}
+
+const NV_ENC_CONFIG_SIZE: usize = 3584;
+const NV_ENC_RC_OFFSET: usize = 40;
+const NV_ENC_RC_MODE_OFFSET: usize = 4;
+const NV_ENC_RC_AVERAGE_OFFSET: usize = 20;
+const NV_ENC_RC_MAX_OFFSET: usize = 24;
+const NV_ENC_RC_VBV_SIZE_OFFSET: usize = 28;
+const NV_ENC_RC_VBV_DELAY_OFFSET: usize = 32;
+const NV_ENC_PARAMS_RC_CBR: u32 = 2;
+const NV_ENC_TUNING_INFO_LOW_LATENCY: u32 = 2;
+
+// Layouts measured with a C compiler against nvEncodeAPI.h of SDK 12.2.
+const _: () = {
+    use std::mem::{offset_of, size_of};
+    assert!(size_of::<NvEncInitializeParams>() == 1800);
+    assert!(offset_of!(NvEncInitializeParams, enable_ptd) == 64);
+    assert!(offset_of!(NvEncInitializeParams, priv_data) == 80);
+    assert!(offset_of!(NvEncInitializeParams, encode_config) == 88);
+    assert!(offset_of!(NvEncInitializeParams, max_encode_width) == 96);
+    assert!(offset_of!(NvEncInitializeParams, tuning_info) == 136);
+    assert!(size_of::<NvEncPresetConfig>() == 5128);
+    assert!(offset_of!(NvEncPresetConfig, config) == 8);
+    assert!(size_of::<NvEncReconfigureParams>() == 1816);
+    assert!(offset_of!(NvEncReconfigureParams, re_init_encode_params) == 8);
+    assert!(offset_of!(NvEncReconfigureParams, flags) == 1808);
+    assert!(size_of::<NvEncPicParams>() == 3360);
+    assert!(offset_of!(NvEncPicParams, codec_pic_params) == 80);
+    assert!(offset_of!(NvEncPicParams, qp_delta_map) == 1712);
+    assert!(offset_of!(NvEncPicParams, output_recon_buffer) == 1760);
+};
 
 #[repr(C)]
 struct NvEncCreateBitstreamBuffer {
@@ -272,14 +374,14 @@ struct NvEncMapInputResource {
     reserved2: [*mut c_void; 63],
 }
 
-#[repr(C)]
+#[repr(C, align(8))]
 struct NvEncCodecPicParams {
-    raw: [u8; 256],
+    raw: [u8; 1544],
 }
 
 #[repr(C)]
 struct NvencExternalMeHintCountsPerBlockType {
-    raw: [u32; 2],
+    raw: [u32; 4],
 }
 
 #[repr(C)]
@@ -301,14 +403,20 @@ struct NvEncPicParams {
     codec_pic_params: NvEncCodecPicParams,
     me_hint_counts_per_block: [NvencExternalMeHintCountsPerBlockType; 2],
     me_external_hints: *mut c_void,
-    reserved1: [u32; 6],
+    reserved1: [u32; 7],
     reserved2: [*mut c_void; 2],
     qp_delta_map: *mut i8,
     qp_delta_map_size: u32,
     reserved_bit_fields: u32,
     me_hint_ref_pic_dist: [u16; 2],
-    reserved3: [u32; 286],
-    reserved4: [*mut c_void; 60],
+    reserved4: u32,
+    alpha_buffer: NvEncInputPtr,
+    me_external_sb_hints: *mut c_void,
+    me_sb_hints_count: u32,
+    state_buffer_idx: u32,
+    output_recon_buffer: NvEncOutputPtr,
+    reserved3: [u32; 284],
+    reserved5: [*mut c_void; 57],
 }
 
 #[repr(C)]
@@ -385,11 +493,15 @@ impl NvencApi {
                 get_max(&mut max_supported),
                 "NvEncodeAPIGetMaxSupportedVersion",
             )?;
-            let max_major = max_supported >> 4;
-            if max_major < NVENCAPI_MAJOR_VERSION {
+            // The driver answers (major << 4) | minor.
+            let needed = (NVENCAPI_MAJOR_VERSION << 4) | NVENCAPI_MINOR_VERSION;
+            if max_supported < needed {
                 return Err(MediaError::EncoderInitFailed(format!(
-                    "NVIDIA driver NVENC API {} is older than required {}",
-                    max_major, NVENCAPI_MAJOR_VERSION
+                    "NVIDIA driver NVENC API {}.{} is older than required {}.{}",
+                    max_supported >> 4,
+                    max_supported & 0xf,
+                    NVENCAPI_MAJOR_VERSION,
+                    NVENCAPI_MINOR_VERSION
                 )));
             }
 
@@ -429,6 +541,10 @@ pub struct WindowsNvencEncoder {
     force_keyframe: bool,
     frame_count: u64,
     sps_pps: Vec<u8>,
+    /// What the encoder was opened with. `init_params.encode_config` points
+    /// into `rate_config`: both stay boxed so the address holds.
+    init_params: Option<Box<NvEncInitializeParams>>,
+    rate_config: Option<Box<NvEncPresetConfig>>,
 }
 
 unsafe impl Send for WindowsNvencEncoder {}
@@ -458,6 +574,8 @@ impl WindowsNvencEncoder {
             force_keyframe: false,
             frame_count: 0,
             sps_pps: Vec::new(),
+            init_params: None,
+            rate_config: None,
         })
     }
 
@@ -606,6 +724,11 @@ impl WindowsNvencEncoder {
                 ),
                 "NvEncGetEncodePresetGUIDs",
             )?;
+            presets.truncate(written as usize);
+            // P4 (balanced) when the driver has it; else whatever comes first.
+            if presets.contains(&NV_ENC_PRESET_P4_GUID) {
+                return Ok(NV_ENC_PRESET_P4_GUID);
+            }
             presets
                 .into_iter()
                 .next()
@@ -617,7 +740,29 @@ impl WindowsNvencEncoder {
         let codec_guid = self.codec_guid();
         let preset = self.choose_preset(codec_guid)?;
         unsafe {
-            let mut params: NvEncInitializeParams = std::mem::zeroed();
+            // The preset's own configuration, with the asked bit rate in it.
+            let mut preset_config: Box<NvEncPresetConfig> = Box::new(std::mem::zeroed());
+            preset_config.version = nvenc_extended_struct_version(5);
+            preset_config.config.set_u32(0, nvenc_extended_struct_version(9));
+            nvenc_status(
+                nvenc_raw!(
+                    self.api,
+                    nv_enc_get_encode_preset_config_ex(
+                        self.encoder,
+                        codec_guid,
+                        preset,
+                        NV_ENC_TUNING_INFO_LOW_LATENCY,
+                        &mut *preset_config
+                    ),
+                    "NvEncGetEncodePresetConfigEx"
+                ),
+                "NvEncGetEncodePresetConfigEx",
+            )?;
+            preset_config
+                .config
+                .set_constant_bitrate(config.bitrate_kbps, config.fps);
+
+            let mut params: Box<NvEncInitializeParams> = Box::new(std::mem::zeroed());
             params.version = nvenc_extended_struct_version(7);
             params.encode_guid = codec_guid;
             params.preset_guid = preset;
@@ -627,18 +772,23 @@ impl WindowsNvencEncoder {
             params.dar_height = config.height;
             params.frame_rate_num = config.fps.max(1);
             params.frame_rate_den = 1;
-            params.flags = 1 << 1; // enablePTD: let NVENC choose picture types.
+            params.enable_ptd = 1; // NVENC chooses picture types.
             params.max_encode_width = config.width;
             params.max_encode_height = config.height;
+            params.tuning_info = NV_ENC_TUNING_INFO_LOW_LATENCY;
+            params.encode_config = &mut preset_config.config;
 
             nvenc_status(
                 nvenc_raw!(
                     self.api,
-                    nv_enc_initialize_encoder(self.encoder, &mut params),
+                    nv_enc_initialize_encoder(self.encoder, &mut *params),
                     "NvEncInitializeEncoder"
                 ),
                 "NvEncInitializeEncoder",
             )?;
+            // Kept: a later bit rate change reconfigures from these.
+            self.rate_config = Some(preset_config);
+            self.init_params = Some(params);
             Ok(())
         }
     }
@@ -684,7 +834,7 @@ impl WindowsNvencEncoder {
         for _ in 0..INPUT_RING_SIZE {
             let texture = Self::create_input_texture(device, width, height)?;
             let mut reg: NvEncRegisterResource = unsafe { std::mem::zeroed() };
-            reg.version = nvenc_struct_version(3);
+            reg.version = nvenc_struct_version(5);
             reg.resource_type = NV_ENC_INPUT_RESOURCE_TYPE_DIRECTX;
             reg.width = width;
             reg.height = height;
@@ -866,11 +1016,14 @@ impl WindowsNvencEncoder {
         stream.Enable = true.into();
         stream.pInputSurface = ManuallyDrop::new(Some(input_view));
         let streams = [stream];
-        unsafe {
-            video_context
-                .VideoProcessorBlt(processor, &output_view, self.frame_count as u32, &streams)
-                .map_err(|e| MediaError::EncodeError(format!("VideoProcessorBlt failed: {e}")))?;
-        }
+        let blt = unsafe {
+            video_context.VideoProcessorBlt(processor, &output_view, self.frame_count as u32, &streams)
+        };
+        // The stream holds its view in a `ManuallyDrop`: released by hand,
+        // also when the blit failed.
+        let [stream] = streams;
+        drop(ManuallyDrop::into_inner(stream.pInputSurface));
+        blt.map_err(|e| MediaError::EncodeError(format!("VideoProcessorBlt failed: {e}")))?;
         if let Some(context) = &self.context {
             unsafe { context.Flush() };
         }
@@ -914,7 +1067,7 @@ impl WindowsNvencEncoder {
             .ok_or(MediaError::EncoderNotInitialized)?;
         let slot = &self.slots[slot_idx];
         let mut lock: NvEncLockBitstream = unsafe { std::mem::zeroed() };
-        lock.version = nvenc_struct_version(1);
+        lock.version = nvenc_extended_struct_version(2);
         lock.output_bitstream = slot.bitstream;
 
         unsafe {
@@ -1074,7 +1227,7 @@ impl VideoEncoder for WindowsNvencEncoder {
 
         let mut pic: NvEncPicParams = unsafe { std::mem::zeroed() };
         let config = self.config.as_ref().unwrap();
-        pic.version = nvenc_extended_struct_version(4);
+        pic.version = nvenc_extended_struct_version(7);
         pic.input_width = config.width;
         pic.input_height = config.height;
         pic.input_pitch = 0;
@@ -1130,13 +1283,29 @@ impl VideoEncoder for WindowsNvencEncoder {
         if !self.initialized {
             return Err(MediaError::EncoderNotInitialized);
         }
+        let fps = self.config.as_ref().map_or(60, |c| c.fps);
+        let (Some(init), Some(rate)) = (self.init_params.as_mut(), self.rate_config.as_mut())
+        else {
+            return Err(MediaError::EncoderNotInitialized);
+        };
+        rate.config.set_constant_bitrate(bitrate_kbps, fps);
+        // Reconfigure from what the encoder was opened with; the new rate
+        // starts at a key frame (forceIDR).
+        let mut reconfigure: Box<NvEncReconfigureParams> = Box::new(unsafe { std::mem::zeroed() });
+        reconfigure.version = nvenc_extended_struct_version(2);
+        reconfigure.re_init_encode_params = **init;
+        reconfigure.flags = 1 << 1;
+        nvenc_status(
+            nvenc_raw!(
+                self.api,
+                nv_enc_reconfigure_encoder(self.encoder, &mut *reconfigure),
+                "NvEncReconfigureEncoder"
+            ),
+            "NvEncReconfigureEncoder",
+        )?;
         if let Some(config) = &mut self.config {
             config.bitrate_kbps = bitrate_kbps;
         }
-        log::warn!(
-            "Native NVENC bitrate reconfigure is not wired yet; updated target to {}kbps and forcing IDR",
-            bitrate_kbps
-        );
         self.force_keyframe = true;
         Ok(())
     }

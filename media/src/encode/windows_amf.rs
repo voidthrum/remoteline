@@ -1040,11 +1040,14 @@ impl WindowsAmfEncoder {
         stream.Enable = true.into();
         stream.pInputSurface = ManuallyDrop::new(Some(input_view));
         let streams = [stream];
-        unsafe {
-            video_context
-                .VideoProcessorBlt(&processor, &output_view, self.frame_count as u32, &streams)
-                .map_err(|e| MediaError::EncodeError(format!("VideoProcessorBlt failed: {e}")))?;
-        }
+        let blt = unsafe {
+            video_context.VideoProcessorBlt(&processor, &output_view, self.frame_count as u32, &streams)
+        };
+        // The stream holds a clone of the cached view in a `ManuallyDrop`:
+        // released by hand, also when the blit failed.
+        let [stream] = streams;
+        drop(ManuallyDrop::into_inner(stream.pInputSurface));
+        blt.map_err(|e| MediaError::EncodeError(format!("VideoProcessorBlt failed: {e}")))?;
         if self.flush_each_frame {
             if let Some(context) = &self.d3d_context {
                 unsafe { context.Flush() };

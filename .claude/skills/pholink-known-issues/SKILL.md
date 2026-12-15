@@ -13,11 +13,11 @@ Remove an entry when it is fixed or disproved. "Suspected": found by reading, wr
 | `run_session_logic` | Suspected: awaits session set-up and the 1.2 s encoder wait, other messages wait (ends do not) |
 | lunaris-media Linux audio | Falls back to the default ALSA input, the microphone: closed by `ALSA_CONFIG_PATH=/dev/null` in `agent::run`. Keep it |
 | `media` drm_service/auth.rs | The capture service (root) cannot tell the agent from another program of the same user: `LD_PRELOAD` can be wiped from environ, a socket kept over exec, code injected before. Lets such a program see the screen on Wayland without the portal. Off by default since 0.9.7 |
-| `media` drm_service/producer.rs | Suspected: refused clients take the four places, any local user can fill them |
-| lunaris-media `windows_nvenc.rs` | Suspected: the asked bitrate never reaches the encoder |
+| lunaris-media `windows_nvenc.rs` | Rewritten against SDK 12.2 (`nvEncodeAPI.h`): structure sizes and offsets asserted at compile time, bit rate set with the preset and changed by `NvEncReconfigureEncoder`, P4 with low-latency tuning. Type-checked for Windows in a scratch crate, never run on an NVIDIA card; needs driver 551 or newer |
 | lunaris-media `windows_qsv.rs` | Rewritten from Intel's headers after 0.9.12 (layouts asserted in `qsv_abi.rs`); never run on Intel hardware. Colour description is not written into the stream |
 | lunaris-media `WindowsAutoEncoder` | Software fallback (FFmpeg x264) at start and after 3 failed encodes in a row; builds on CI, never run on Windows |
-| lunaris-media `windows_nvenc.rs`, `windows_amf.rs` | Suspected: the video processor's input view (`ManuallyDrop`) is never released, one leak a frame. Fixed in `windows_qsv.rs` |
+| lunaris-media `windows_nvenc.rs`, `windows_amf.rs`, `windows_qsv.rs` | The video processor's input view (`ManuallyDrop`) is now released by hand after each blit; never run on Windows |
+| macOS | No code: `media/src/capture/mod.rs` names `capture::macos`, the file does not exist, so the media crate does not build there. Needs capture, input, sound, cursor, service, packaging |
 | lunaris-media `FfmpegEncoder` | AMF ignores bitrate changes; VAAPI reopens the encoder at each |
 | new stream | Suspected: on a slow machine (GitHub's, x264) it often takes a second more, as if the first DTLS packet came too early and was sent again after 1 s. Not seen with NVENC here (30 of 30) |
 | `media_addresses` | More than about ten sessions at once: ports outside 6869-6888 |
