@@ -35,5 +35,11 @@ jobs:
       - name: Check
         run: cargo check --locked -p agent
 
+      - name: Link the agent
+        run: cargo build --locked -p agent
+
       - name: Test the libraries
-        run: cargo test --locked -p common -p updater
+        # One updater test calls `openssl pkeyutl -rawin`; macOS has LibreSSL, without it.
+        run: |
+          brew install openssl@3
+          PATH="$(brew --prefix openssl@3)/bin:$PATH" cargo test --locked -p common -p updater
