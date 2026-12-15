@@ -12,7 +12,7 @@ permissions:
 jobs:
   check:
     name: Compile the agent on macOS
-    runs-on: macos-14
+    runs-on: macos-latest
     timeout-minutes: 45
     steps:
       - name: Checkout repository
