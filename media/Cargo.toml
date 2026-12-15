@@ -56,6 +56,8 @@ windows = { version = "0.62", features = [
 # FFmpeg raw FFI for hardware contexts
 ffmpeg-next = "8"
 screencapturekit = "0.3"
+# The types of its API (frame interval).
+core-media-rs = "0.3"
 
 [dev-dependencies]
 tokio = { version = "1", features = ["full"] }
