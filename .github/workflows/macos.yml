@@ -18,8 +18,19 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
-      - name: Install FFmpeg
-        run: brew install ffmpeg pkg-config
+      - name: Build the FFmpeg the Rust bindings expect
+        # Homebrew's FFmpeg is 9.1; ffmpeg-next 8.1 compiles against 8.1 only.
+        # The commit is the one scripts/packaging/build-ffmpeg-static.sh pins.
+        run: |
+          brew install pkg-config nasm
+          git clone -q --depth 1 -b n8.1 https://github.com/FFmpeg/FFmpeg.git "$RUNNER_TEMP/ffmpeg-src"
+          test "$(git -C "$RUNNER_TEMP/ffmpeg-src" rev-parse HEAD)" = 9047fa1b084f76b1b4d065af2d743df1b40dfb56
+          cd "$RUNNER_TEMP/ffmpeg-src"
+          ./configure --prefix="$RUNNER_TEMP/ffmpeg" --disable-programs --disable-doc \
+            --disable-debug --enable-videotoolbox --enable-pic
+          make -j"$(sysctl -n hw.ncpu)" >/dev/null
+          make install >/dev/null
+          echo "PKG_CONFIG_PATH=$RUNNER_TEMP/ffmpeg/lib/pkgconfig" >> "$GITHUB_ENV"
 
       - name: Check
         run: cargo check --locked -p agent
