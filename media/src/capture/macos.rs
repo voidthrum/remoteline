@@ -34,9 +34,11 @@ const QUEUE: usize = 2;
 const CM_TIME_VALID: u32 = 1;
 
 struct SendStream(SCStream);
-// SAFETY: the stream is started, stopped and dropped from one owner at a
-// time (`&mut self`); ScreenCaptureKit calls its handler on its own queue.
+// SAFETY: the stream is started, stopped and dropped only through `&mut self`;
+// `&self` methods never touch it. ScreenCaptureKit calls its handler on its
+// own queue.
 unsafe impl Send for SendStream {}
+unsafe impl Sync for SendStream {}
 
 struct FrameSink {
     tx: mpsc::Sender<Picture>,
