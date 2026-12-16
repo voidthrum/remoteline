@@ -396,7 +396,8 @@ mod backend {
         }
 
         pub(crate) fn caps_lock(&self) -> bool {
-            unsafe { CGEventSourceFlagsState(1) } & LOCK_ALPHA_SHIFT != 0
+            let state = unsafe { CGEventSourceFlagsState(1) };
+            state & LOCK_ALPHA_SHIFT != 0
         }
 
         pub(crate) fn type_text(&self, text: &str) {
