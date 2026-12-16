@@ -58,6 +58,8 @@ ffmpeg-next = "8"
 screencapturekit = "0.3"
 # The types of its API (frame interval).
 core-media-rs = "0.3"
+# Mouse and keyboard events (input.rs). Same version as the lock file has.
+core-graphics = { version = "0.25", features = ["highsierra"] }
 
 [dev-dependencies]
 tokio = { version = "1", features = ["full"] }

@@ -69,6 +69,8 @@ pub mod error;
 pub mod pipeline;
 pub mod types;
 pub mod input;
+#[cfg(any(target_os = "macos", test))]
+mod input_macos;
 pub mod colorspace;
 #[cfg(target_os = "windows")]
 pub(crate) mod win_desktop;

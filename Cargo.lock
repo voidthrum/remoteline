@@ -2207,6 +2207,7 @@ version = "0.1.0"
 dependencies = [
  "ashpd",
  "async-trait",
+ "core-graphics 0.25.0",
  "core-media-rs",
  "cpal",
  "drm-fourcc",
