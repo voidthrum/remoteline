@@ -1,0 +1,179 @@
+#!/bin/sh
+# Installs PhoLink on a Mac for the person who runs it. No Apple account, no
+# administrator password.
+#
+#   curl -fsSL https://raw.githubusercontent.com/VoidThrum/pholink/main/scripts/packaging/macos/install.sh | sh
+#   sh install.sh [--version 0.9.15]     install or update
+#   sh install.sh --uninstall            remove the app and its login item
+#
+# What it does: downloads the release with curl (a file fetched this way has no
+# quarantine mark, so Gatekeeper does not stop it), checks its SHA-256 against
+# the release's SHA256SUMS, puts PhoLink.app in ~/Applications, signs it ad hoc
+# when its signature does not verify, and starts it at each login with a
+# launchd agent. Nothing outside your home folder is touched.
+#
+# The checksum comes from the same release as the file: it catches a damaged
+# download, not a release someone else replaced. With the GitHub CLI (`gh`)
+# installed, the script also checks where the file was built.
+#
+# For tests: PHOLINK_FROM=<folder with the .tar.gz and SHA256SUMS> installs from
+# there; PHOLINK_APP_DIR sets where the app goes; PHOLINK_NO_LAUNCHD=1 leaves
+# launchd alone.
+set -eu
+
+REPO="VoidThrum/pholink"
+LABEL="io.github.voidthrum.pholink"
+APP_DIR="${PHOLINK_APP_DIR:-$HOME/Applications}"
+APP="$APP_DIR/PhoLink.app"
+PLIST="$HOME/Library/LaunchAgents/$LABEL.plist"
+LOG="$HOME/Library/Logs/PhoLink.log"
+
+say() { printf '%s\n' "$*"; }
+die() { printf 'error: %s\n' "$*" >&2; exit 1; }
+
+stop_agent() {
+    [ "${PHOLINK_NO_LAUNCHD:-}" = 1 ] && return 0
+    launchctl bootout "gui/$(id -u)/$LABEL" >/dev/null 2>&1 || true
+}
+
+uninstall() {
+    stop_agent
+    rm -f "$PLIST"
+    rm -rf "$APP"
+    say "PhoLink removed. Its settings stay in your home folder."
+    say "Take the permissions back in System Settings, Privacy & Security."
+    exit 0
+}
+
+version=""
+while [ $# -gt 0 ]; do
+    case "$1" in
+        --uninstall) uninstall ;;
+        --version) [ $# -ge 2 ] || die "--version needs a number"; version="$2"; shift ;;
+        -h|--help) say "usage: install.sh [--version N] [--uninstall]"; exit 0 ;;
+        *) die "unknown option $1" ;;
+    esac
+    shift
+done
+
+[ "$(uname -s)" = Darwin ] || die "this installs PhoLink on macOS only"
+for tool in curl tar shasum codesign xattr; do
+    command -v "$tool" >/dev/null 2>&1 || die "$tool is missing"
+done
+major="$(sw_vers -productVersion | cut -d. -f1)"
+minor="$(sw_vers -productVersion | cut -d. -f2)"
+if [ "$major" -lt 12 ] || { [ "$major" -eq 12 ] && [ "$minor" -lt 3 ]; }; then
+    die "macOS 12.3 or newer is needed (this is $(sw_vers -productVersion))"
+fi
+
+work="$(mktemp -d)"
+trap 'rm -rf "$work"' EXIT INT TERM
+
+case "$(uname -m)" in
+    arm64) archs="arm64 x86_64" ;;  # x86_64 runs under Rosetta when there is no native build
+    x86_64) archs="x86_64" ;;
+    *) die "unknown processor $(uname -m)" ;;
+esac
+
+if [ -n "${PHOLINK_FROM:-}" ]; then
+    src="$PHOLINK_FROM"
+    archive=""
+    for arch in $archs; do
+        found="$(ls "$src"/pholink_*_macos_"$arch".tar.gz 2>/dev/null | head -1 || true)"
+        if [ -n "$found" ]; then archive="$(basename "$found")"; break; fi
+    done
+    [ -n "$archive" ] || die "no macOS package in $src"
+    cp "$src/$archive" "$src/SHA256SUMS" "$work/"
+else
+    if [ -z "$version" ]; then
+        version="$(curl -fsSL "https://api.github.com/repos/$REPO/releases/latest" \
+            | sed -n 's/.*"tag_name"[^"]*"v\{0,1\}\([^"]*\)".*/\1/p' | head -1)"
+        [ -n "$version" ] || die "could not find the latest version"
+    fi
+    version="${version#v}"
+    base="https://github.com/$REPO/releases/download/v$version"
+    curl -fsSL -o "$work/SHA256SUMS" "$base/SHA256SUMS" || die "no release $version"
+    archive=""
+    for arch in $archs; do
+        name="pholink_${version}_macos_${arch}.tar.gz"
+        if grep -q "  $name\$" "$work/SHA256SUMS"; then archive="$name"; break; fi
+    done
+    [ -n "$archive" ] || die "release $version has no macOS package"
+    say "Downloading $archive"
+    curl -fSL --progress-bar -o "$work/$archive" "$base/$archive"
+fi
+
+want="$(grep "  $archive\$" "$work/SHA256SUMS" | cut -d' ' -f1)"
+have="$(shasum -a 256 "$work/$archive" | cut -d' ' -f1)"
+[ -n "$want" ] && [ "$want" = "$have" ] || die "the checksum of $archive does not match: not installed"
+say "Checksum matches."
+
+if [ -z "${PHOLINK_FROM:-}" ] && command -v gh >/dev/null 2>&1; then
+    if gh attestation verify "$work/$archive" --repo "$REPO" >/dev/null 2>&1; then
+        say "GitHub confirms the file was built from this repository."
+    else
+        die "GitHub could not confirm where the file was built: not installed"
+    fi
+fi
+
+tar -C "$work" -xzf "$work/$archive"
+[ -x "$work/PhoLink.app/Contents/MacOS/pholink" ] || die "the package has no program in it"
+
+stop_agent
+mkdir -p "$APP_DIR"
+rm -rf "$APP"
+mv "$work/PhoLink.app" "$APP"
+xattr -dr com.apple.quarantine "$APP" 2>/dev/null || true
+if ! codesign --verify --strict "$APP" >/dev/null 2>&1; then
+    codesign --force --sign - --identifier "$LABEL" "$APP"
+fi
+
+if [ "${PHOLINK_NO_LAUNCHD:-}" != 1 ]; then
+    mkdir -p "$HOME/Library/LaunchAgents" "$HOME/Library/Logs"
+    cat > "$PLIST" <<PLIST
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>$LABEL</string>
+    <key>ProgramArguments</key>
+    <array>
+        <string>$APP/Contents/MacOS/pholink</string>
+        <string>--cli</string>
+    </array>
+    <key>RunAtLoad</key>
+    <true/>
+    <key>KeepAlive</key>
+    <true/>
+    <key>ThrottleInterval</key>
+    <integer>5</integer>
+    <key>StandardOutPath</key>
+    <string>$LOG</string>
+    <key>StandardErrorPath</key>
+    <string>$LOG</string>
+</dict>
+</plist>
+PLIST
+    chmod 644 "$PLIST"
+    launchctl bootstrap "gui/$(id -u)" "$PLIST" 2>/dev/null \
+        || launchctl load -w "$PLIST" \
+        || say "PhoLink is installed but launchd would not start it: log out and in again."
+fi
+
+say ""
+say "PhoLink is installed in $APP"
+say ""
+say "Two permissions are needed, in System Settings, Privacy & Security:"
+say "  Screen & System Audio Recording: allow PhoLink, so that it can show the screen"
+say "  Accessibility: allow PhoLink, so that a viewer can use the mouse and keyboard"
+say "macOS asks for the first when PhoLink first captures. The second you add by hand"
+say "(the + button, then $APP). Allow them, then log out and in, or run:"
+say "  launchctl kickstart -k gui/\$(id -u)/$LABEL"
+say ""
+say "Commands:  \"$APP/Contents/MacOS/pholink\" status    (pholink --help lists them)"
+say "Log:       $LOG"
+say "Remove:    sh install.sh --uninstall"
+say ""
+say "This copy is not signed by Apple. It is signed on this Mac only, so after an"
+say "update macOS may ask for both permissions again."

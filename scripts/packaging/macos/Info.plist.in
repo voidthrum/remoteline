@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>CFBundleName</key>
+    <string>PhoLink</string>
+    <key>CFBundleDisplayName</key>
+    <string>PhoLink</string>
+    <key>CFBundleIdentifier</key>
+    <string>io.github.voidthrum.pholink</string>
+    <key>CFBundleExecutable</key>
+    <string>pholink</string>
+    <key>CFBundlePackageType</key>
+    <string>APPL</string>
+    <key>CFBundleVersion</key>
+    <string>@VERSION@</string>
+    <key>CFBundleShortVersionString</key>
+    <string>@VERSION@</string>
+    <!-- ScreenCaptureKit needs 12.3. -->
+    <key>LSMinimumSystemVersion</key>
+    <string>12.3</string>
+    <!-- No window and no Dock icon: the program runs in the background. -->
+    <key>LSUIElement</key>
+    <true/>
+    <key>NSHumanReadableCopyright</key>
+    <string>GPL-3.0-or-later. Fork of collyn/lunaris.</string>
+</dict>
+</plist>
