@@ -1,8 +1,8 @@
 #!/bin/sh
-# Installs PhoLink on a Mac for the person who runs it. No Apple account, no
+# Installs RemoteLine on a Mac for the person who runs it. No Apple account, no
 # administrator password.
 #
-#   curl -fsSL https://raw.githubusercontent.com/VoidThrum/pholink/main/scripts/packaging/macos/install.sh | sh
+#   curl -fsSL https://raw.githubusercontent.com/VoidThrum/remoteline/main/scripts/packaging/macos/install.sh | sh
 #   sh install.sh [--version 0.9.15]     install or update
 #   sh install.sh --strict               refuse to install unless GitHub confirms where
 #                                        the file was built (needs the `gh` command)
@@ -10,7 +10,7 @@
 #
 # What it does: downloads the release with curl (a file fetched this way has no
 # quarantine mark, so Gatekeeper does not stop it), checks its SHA-256 against
-# the release's SHA256SUMS, puts PhoLink.app in ~/Applications, checks its ad-hoc
+# the release's SHA256SUMS, puts RemoteLine.app in ~/Applications, checks its ad-hoc
 # signature (made when it was built), and starts it at each login with a
 # launchd agent. Nothing outside your home folder is touched.
 #
@@ -20,23 +20,23 @@
 # says so, and --strict refuses to go on. There is no signature of ours to check
 # yet (the release signing key does not exist).
 #
-# For tests: PHOLINK_FROM=<folder with the .tar.gz and SHA256SUMS> installs from
-# there; PHOLINK_APP_DIR sets where the app goes; PHOLINK_NO_LAUNCHD=1 leaves
+# For tests: REMOTELINE_FROM=<folder with the .tar.gz and SHA256SUMS> installs from
+# there; REMOTELINE_APP_DIR sets where the app goes; REMOTELINE_NO_LAUNCHD=1 leaves
 # launchd alone.
 set -eu
 
-REPO="VoidThrum/pholink"
-LABEL="io.github.voidthrum.pholink"
-APP_DIR="${PHOLINK_APP_DIR:-$HOME/Applications}"
-APP="$APP_DIR/PhoLink.app"
+REPO="VoidThrum/remoteline"
+LABEL="io.github.voidthrum.remoteline"
+APP_DIR="${REMOTELINE_APP_DIR:-$HOME/Applications}"
+APP="$APP_DIR/RemoteLine.app"
 PLIST="$HOME/Library/LaunchAgents/$LABEL.plist"
-LOG="$HOME/Library/Logs/PhoLink.log"
+LOG="$HOME/Library/Logs/RemoteLine.log"
 
 say() { printf '%s\n' "$*"; }
 die() { printf 'error: %s\n' "$*" >&2; exit 1; }
 
 stop_agent() {
-    [ "${PHOLINK_NO_LAUNCHD:-}" = 1 ] && return 0
+    [ "${REMOTELINE_NO_LAUNCHD:-}" = 1 ] && return 0
     launchctl bootout "gui/$(id -u)/$LABEL" >/dev/null 2>&1 || true
 }
 
@@ -44,7 +44,7 @@ uninstall() {
     stop_agent
     rm -f "$PLIST"
     rm -rf "$APP"
-    say "PhoLink removed. Its settings stay in your home folder."
+    say "RemoteLine removed. Its settings stay in your home folder."
     say "Take the permissions back in System Settings, Privacy & Security."
     exit 0
 }
@@ -62,7 +62,7 @@ while [ $# -gt 0 ]; do
     shift
 done
 
-[ "$(uname -s)" = Darwin ] || die "this installs PhoLink on macOS only"
+[ "$(uname -s)" = Darwin ] || die "this installs RemoteLine on macOS only"
 for tool in curl tar shasum codesign xattr; do
     command -v "$tool" >/dev/null 2>&1 || die "$tool is missing"
 done
@@ -81,11 +81,11 @@ case "$(uname -m)" in
     *) die "unknown processor $(uname -m)" ;;
 esac
 
-if [ -n "${PHOLINK_FROM:-}" ]; then
-    src="$PHOLINK_FROM"
+if [ -n "${REMOTELINE_FROM:-}" ]; then
+    src="$REMOTELINE_FROM"
     archive=""
     for arch in $archs; do
-        found="$(ls "$src"/pholink_*_macos_"$arch".tar.gz 2>/dev/null | head -1 || true)"
+        found="$(ls "$src"/remoteline_*_macos_"$arch".tar.gz 2>/dev/null | head -1 || true)"
         if [ -n "$found" ]; then archive="$(basename "$found")"; break; fi
     done
     [ -n "$archive" ] || die "no macOS package in $src"
@@ -101,7 +101,7 @@ else
     curl -fsSL -o "$work/SHA256SUMS" "$base/SHA256SUMS" || die "no release $version"
     archive=""
     for arch in $archs; do
-        name="pholink_${version}_macos_${arch}.tar.gz"
+        name="remoteline_${version}_macos_${arch}.tar.gz"
         if grep -q "  $name\$" "$work/SHA256SUMS"; then archive="$name"; break; fi
     done
     [ -n "$archive" ] || die "release $version has no macOS package"
@@ -114,7 +114,7 @@ have="$(shasum -a 256 "$work/$archive" | cut -d' ' -f1)"
 [ -n "$want" ] && [ "$want" = "$have" ] || die "the checksum of $archive does not match: not installed"
 say "Checksum matches."
 
-if [ -z "${PHOLINK_FROM:-}" ]; then
+if [ -z "${REMOTELINE_FROM:-}" ]; then
     if command -v gh >/dev/null 2>&1; then
         if gh attestation verify "$work/$archive" --repo "$REPO" >/dev/null 2>&1; then
             say "GitHub confirms the file was built from this repository."
@@ -129,12 +129,12 @@ if [ -z "${PHOLINK_FROM:-}" ]; then
 fi
 
 tar -C "$work" -xzf "$work/$archive"
-[ -x "$work/PhoLink.app/Contents/MacOS/pholink" ] || die "the package has no program in it"
+[ -x "$work/RemoteLine.app/Contents/MacOS/remoteline" ] || die "the package has no program in it"
 
 stop_agent
 mkdir -p "$APP_DIR"
 rm -rf "$APP"
-mv "$work/PhoLink.app" "$APP"
+mv "$work/RemoteLine.app" "$APP"
 xattr -dr com.apple.quarantine "$APP" 2>/dev/null || true
 # The package was signed ad hoc when it was built. One whose signature does not
 # hold is not signed again here: signing it would vouch for nothing.
@@ -143,7 +143,7 @@ if ! codesign --verify --strict "$APP" >/dev/null 2>&1; then
     die "the signature of the package does not hold: not installed"
 fi
 
-if [ "${PHOLINK_NO_LAUNCHD:-}" != 1 ]; then
+if [ "${REMOTELINE_NO_LAUNCHD:-}" != 1 ]; then
     mkdir -p "$HOME/Library/LaunchAgents" "$HOME/Library/Logs"
     cat > "$PLIST" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
@@ -154,7 +154,7 @@ if [ "${PHOLINK_NO_LAUNCHD:-}" != 1 ]; then
     <string>$LABEL</string>
     <key>ProgramArguments</key>
     <array>
-        <string>$APP/Contents/MacOS/pholink</string>
+        <string>$APP/Contents/MacOS/remoteline</string>
         <string>--cli</string>
     </array>
     <key>RunAtLoad</key>
@@ -173,20 +173,20 @@ PLIST
     chmod 644 "$PLIST"
     launchctl bootstrap "gui/$(id -u)" "$PLIST" 2>/dev/null \
         || launchctl load -w "$PLIST" \
-        || say "PhoLink is installed but launchd would not start it: log out and in again."
+        || say "RemoteLine is installed but launchd would not start it: log out and in again."
 fi
 
 say ""
-say "PhoLink is installed in $APP"
+say "RemoteLine is installed in $APP"
 say ""
 say "Two permissions are needed, in System Settings, Privacy & Security:"
-say "  Screen & System Audio Recording: allow PhoLink, so that it can show the screen"
-say "  Accessibility: allow PhoLink, so that a viewer can use the mouse and keyboard"
-say "macOS asks for the first when PhoLink first captures. The second you add by hand"
+say "  Screen & System Audio Recording: allow RemoteLine, so that it can show the screen"
+say "  Accessibility: allow RemoteLine, so that a viewer can use the mouse and keyboard"
+say "macOS asks for the first when RemoteLine first captures. The second you add by hand"
 say "(the + button, then $APP). Allow them, then log out and in, or run:"
 say "  launchctl kickstart -k gui/\$(id -u)/$LABEL"
 say ""
-say "Commands:  \"$APP/Contents/MacOS/pholink\" status    (pholink --help lists them)"
+say "Commands:  \"$APP/Contents/MacOS/remoteline\" status    (remoteline --help lists them)"
 say "Log:       $LOG"
 say "Remove:    sh install.sh --uninstall"
 say ""

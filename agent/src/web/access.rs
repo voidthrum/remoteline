@@ -178,7 +178,7 @@ enum Pairing {
     /// a page in between to take. Comparing it afterwards proves nothing:
     /// whoever is in between takes the secret, then steps aside.
     Link { key: [u8; 32], until: Instant, verified: bool },
-    /// By a link of PhoLink's own page: taken over the direct way only, where
+    /// By a link of RemoteLine's own page: taken over the direct way only, where
     /// the browser knows whom it speaks to. Never on the page served here.
     /// `certs`: the certificates the link names, as it names them.
     Direct { secret: String, certs: Vec<String>, until: Instant },
@@ -200,7 +200,7 @@ struct Session {
     device: String,
     started: Instant,
     used: Instant,
-    /// Of PhoLink's own page: it goes on with a signature, never as a cookie.
+    /// Of RemoteLine's own page: it goes on with a signature, never as a cookie.
     page: bool,
 }
 
@@ -317,7 +317,7 @@ pub fn logout_message(origin: &str, cert: &str, device: &str, nonce: &str, bind:
     bound("logout", &[origin, cert, device, nonce], bind)
 }
 
-/// All a pairing by a link of PhoLink's page rests on. Both sides make it
+/// All a pairing by a link of RemoteLine's page rests on. Both sides make it
 /// from what they know themselves: the browser the certificates it accepts,
 /// this computer those it named. The six digits and the binding come from it.
 ///
@@ -505,7 +505,7 @@ impl Access {
         Ok(addresses.iter().map(|ip| (*ip, link_secret(&key, *ip))).collect())
     }
 
-    /// Opens pairing by the link for PhoLink's own page: its secret.
+    /// Opens pairing by the link for RemoteLine's own page: its secret.
     pub fn open_direct(&self, certs: &[String], now: Instant) -> Result<String, String> {
         let mut state = self.lock();
         if state.stored.password_hash.is_none() {
@@ -1168,7 +1168,7 @@ impl Access {
         self.look_up(token, now, true)
     }
 
-    /// Of the page served here, by its cookie. A token of PhoLink's own page
+    /// Of the page served here, by its cookie. A token of RemoteLine's own page
     /// is none: that one has to show its key (`resume`).
     pub fn served(&self, token: &str, now: Instant) -> Option<Device> {
         if self.lock().sessions.get(&sha256(token.as_bytes()))?.page {
@@ -1267,7 +1267,7 @@ pub(crate) mod tests {
         pub fn sign_logout(&self, origin: &str, cert: &str, nonce: &str) -> String {
             hex(self.key.sign(&SystemRandom::new(), logout_message(origin, cert, &self.id, nonce, &self.bind).as_bytes()).unwrap().as_ref())
         }
-        /// Pairs by a link of PhoLink's page, as a browser does: the six
+        /// Pairs by a link of RemoteLine's page, as a browser does: the six
         /// digits it shows, worked out from what it knows itself.
         pub fn begin(&self, a: &Access, secret: &str, certs: &[String], now: Instant) -> Result<(String, String, String), Denied> {
             let (request, told) = a.pair_begin(secret, "Chrome", &self.public(), ip(), now)?;
@@ -1313,7 +1313,7 @@ pub(crate) mod tests {
     /// What was done is in the log, and no secret is.
     #[tokio::test]
     async fn what_only_looks_has_a_list_of_its_own() {
-        let dir = std::env::temp_dir().join(format!("pholink-view-{}", crate::pairing::to_hex(&random::<6>())));
+        let dir = std::env::temp_dir().join(format!("remoteline-view-{}", crate::pairing::to_hex(&random::<6>())));
         std::fs::create_dir(&dir).unwrap();
         let file = dir.join("web_access.json");
         let a = Access::open(Some(file.clone()), "ab".repeat(32)).unwrap();
@@ -1371,7 +1371,7 @@ pub(crate) mod tests {
 
     #[tokio::test]
     async fn files_are_allowed_for_a_device_at_a_time() {
-        let dir = std::env::temp_dir().join(format!("pholink-files-{}", crate::pairing::to_hex(&random::<6>())));
+        let dir = std::env::temp_dir().join(format!("remoteline-files-{}", crate::pairing::to_hex(&random::<6>())));
         std::fs::create_dir(&dir).unwrap();
         let file = dir.join("web_access.json");
         let a = Access::open(Some(file.clone()), "ab".repeat(32)).unwrap();
@@ -1405,7 +1405,7 @@ pub(crate) mod tests {
     /// Less holds also when it cannot be written, and is written later.
     #[tokio::test]
     async fn only_looking_holds_also_when_it_cannot_be_written() {
-        let dir = std::env::temp_dir().join(format!("pholink-view-{}", crate::pairing::to_hex(&random::<6>())));
+        let dir = std::env::temp_dir().join(format!("remoteline-view-{}", crate::pairing::to_hex(&random::<6>())));
         std::fs::create_dir(&dir).unwrap();
         let file = dir.join("web_access.json");
         let a = Access::open(Some(file.clone()), "ab".repeat(32)).unwrap();
@@ -1423,7 +1423,7 @@ pub(crate) mod tests {
 
     #[tokio::test]
     async fn what_happens_is_in_the_log() {
-        let dir = std::env::temp_dir().join(format!("pholink-access-{}", crate::pairing::to_hex(&random::<6>())));
+        let dir = std::env::temp_dir().join(format!("remoteline-access-{}", crate::pairing::to_hex(&random::<6>())));
         std::fs::create_dir(&dir).unwrap();
         let a = Access::open(Some(dir.join("web_access.json")), "ab".repeat(32)).unwrap();
         a.set_password(PW).unwrap();
@@ -1676,7 +1676,7 @@ pub(crate) mod tests {
         assert!(old.bind.is_empty() && old.login(&a, PW, now).await.is_ok());
     }
 
-    /// A token of PhoLink's own page is no cookie.
+    /// A token of RemoteLine's own page is no cookie.
     #[tokio::test]
     async fn a_token_of_the_page_opens_the_other_door_neither() {
         let a = access();
@@ -1733,7 +1733,7 @@ pub(crate) mod tests {
     #[tokio::test]
     async fn what_was_taken_back_stays_so_after_a_restart() {
         use super::super::passkey::{tests::Phone, Remembered, LASTS};
-        let dir = std::env::temp_dir().join(format!("pholink-back-{}", hex(&random::<8>())));
+        let dir = std::env::temp_dir().join(format!("remoteline-back-{}", hex(&random::<8>())));
         let (here, gone) = (dir.join("here"), dir.join("gone"));
         std::fs::create_dir_all(&here).unwrap();
         let file = here.join("devices.json");
@@ -2070,7 +2070,7 @@ pub(crate) mod tests {
 
     #[tokio::test]
     async fn what_is_kept_survives_a_start_and_a_broken_file_does_not_reset_it() {
-        let dir = std::env::temp_dir().join(format!("pholink-access-{}", hex(&random::<8>())));
+        let dir = std::env::temp_dir().join(format!("remoteline-access-{}", hex(&random::<8>())));
         std::fs::create_dir_all(&dir).unwrap();
         let file = dir.join("access.json");
         let cert = "ab".repeat(32);

@@ -46,8 +46,8 @@ const codecs = async (size) => {
 /** Shells still to be closed, by the computer they run on. */
 const owed = new Map();
 /** Removed, or signed out of: nothing is said there any more. */
-export const forgetOwed = (id) => { const name = `pholink ${id ?? ''}`; owed.get(name)?.stop(); owed.delete(name); };
-const lockName = (way) => `pholink ${way.computer?.id ?? ''}`;
+export const forgetOwed = (id) => { const name = `remoteline ${id ?? ''}`; owed.get(name)?.stop(); owed.delete(name); };
+const lockName = (way) => `remoteline ${way.computer?.id ?? ''}`;
 
 /** The shell this page left there without a connection to say so is closed
  *  over another one. (A copy of `way`: what the page does with its own goes

@@ -74,7 +74,7 @@ pub extern "C" fn lunaris_helper_show() {
 /// user only.
 fn note() -> Option<std::path::PathBuf> {
     let dir = std::env::var_os(if cfg!(windows) { "LOCALAPPDATA" } else { "XDG_RUNTIME_DIR" })?;
-    Some(std::path::PathBuf::from(dir).join("pholink-show"))
+    Some(std::path::PathBuf::from(dir).join("remoteline-show"))
 }
 
 /// Asks the helper that runs (this one, when none does) for its window.

@@ -1,4 +1,4 @@
-# PhoLink's own page (agent/src/web/page), as https://voidthrum.github.io/pholink/.
+# RemoteLine's own page (agent/src/web/page), as https://voidthrum.github.io/remoteline/.
 name: Page
 on:
   push:

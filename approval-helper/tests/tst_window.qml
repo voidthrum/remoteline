@@ -54,9 +54,9 @@ TestCase {
         wait(1100);
         compare(window.step, "");
         compare(window.waitingFor, "invite");
-        bridge.answer("invite", { link: "https://voidthrum.github.io/pholink/#x" });
+        bridge.answer("invite", { link: "https://voidthrum.github.io/remoteline/#x" });
         tryCompare(window, "step", "invite");
-        compare(window.link, "https://voidthrum.github.io/pholink/#x");
+        compare(window.link, "https://voidthrum.github.io/remoteline/#x");
         compare(window.copied, "link");
     }
 
@@ -477,7 +477,7 @@ TestCase {
         window.settingsOpen = true;
         verify(!button("received").visible);
         window.settingsOpen = false;
-        ready({ devices: [on, off, look], files_supported: true, files_dir: "/home/a b/#1/Downloads/PhoLink" });
+        ready({ devices: [on, off, look], files_supported: true, files_dir: "/home/a b/#1/Downloads/RemoteLine" });
         tryVerify(() => fileRow(0) && fileRow(0).visible && fileRow(1).visible && !fileRow(2).visible);
         verify(find(fileRow(0), "filesOn").checked && !find(fileRow(1), "filesOn").checked);
         find(fileRow(1), "filesOn").checked = true;
@@ -490,7 +490,7 @@ TestCase {
         window.settingsOpen = true;
         tryVerify(() => button("received").visible);
         button("openReceived").clicked();
-        compare(JSON.stringify(opened), JSON.stringify(["file:///home/a%20b/%231/Downloads/PhoLink"]));
+        compare(JSON.stringify(opened), JSON.stringify(["file:///home/a%20b/%231/Downloads/RemoteLine"]));
         for (const dir of [null, undefined, "", 7, "relative"]) { ready({ devices: [on], files_supported: true, files_dir: dir }); tryVerify(() => !button("received").visible) }
         compare(window.logWhat({ what: "file", detail: "a.txt (1 B)" }), "sent a file: a.txt (1 B)");
         const mine = Object.assign({}, laptop);
@@ -790,7 +790,7 @@ TestCase {
         bridge.questions = JSON.stringify([{ id: 7, requester: "Chrome (Android) (10.0.0.9)\n" + "ế".repeat(100) + "<b>.pdf\n2.0 MB", kind: "files", timeout_s: 30 }]);
         tryVerify(() => window.approval.opened);
         verify(asked("approvalWho").lineCount >= 4 && !asked("approvalWho").truncated && asked("approvalWho").textFormat === Text.PlainText);
-        verify(asked("approvalTitle").text.indexOf("file") > 0 && asked("approvalWarning").text.indexOf("Downloads/PhoLink") > 0);
+        verify(asked("approvalTitle").text.indexOf("file") > 0 && asked("approvalWarning").text.indexOf("Downloads/RemoteLine") > 0);
         tryVerify(() => asked("approvalAccept").enabled, 4000);
         mouseClick(asked("approvalAccept"));
         compare(JSON.stringify(bridge.approved), "[[7,true]]");
@@ -925,10 +925,10 @@ TestCase {
             available: true,
             version: "0.9.9",
             notes: "Easier UI",
-            url: "https://github.com/VoidThrum/pholink/releases/tag/v0.9.9",
+            url: "https://github.com/VoidThrum/remoteline/releases/tag/v0.9.9",
             error: "",
             can_download: true,
-            asset_name: "pholink_0.9.9_amd64.deb",
+            asset_name: "remoteline_0.9.9_amd64.deb",
             downloading: false,
             progress: 0,
             downloaded_path: "",
@@ -947,13 +947,13 @@ TestCase {
             available: true,
             version: "0.9.9",
             notes: "Easier UI",
-            url: "https://github.com/VoidThrum/pholink/releases/tag/v0.9.9",
+            url: "https://github.com/VoidThrum/remoteline/releases/tag/v0.9.9",
             error: "",
             can_download: true,
-            asset_name: "pholink_0.9.9_amd64.deb",
+            asset_name: "remoteline_0.9.9_amd64.deb",
             downloading: false,
             progress: 100,
-            downloaded_path: "/home/u/Downloads/pholink_0.9.9_amd64.deb",
+            downloaded_path: "/home/u/Downloads/remoteline_0.9.9_amd64.deb",
             downloaded_dir: "/home/u/Downloads",
             can_install: true,
             installing: false,
@@ -969,7 +969,7 @@ TestCase {
         button("updateOpenFolder").clicked();
         compare(JSON.stringify(opened), JSON.stringify(["file:///home/u/Downloads"]));
         // Untrusted URLs are ignored.
-        window.openRelease("https://evil.example/pholink");
+        window.openRelease("https://evil.example/remoteline");
         compare(opened.length, 1);
         // Dismissing hides the banner for that version.
         button("updateDismiss").clicked();

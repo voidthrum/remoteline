@@ -29,11 +29,11 @@ CHECK = ("Text for people changed ({names}). Check what you wrote against the hu
 
 
 def for_people(name):
-    """README, SECURITY, docs/, media/PHOLINK.md, the page's texts, the window."""
+    """README, SECURITY, docs/, media/REMOTELINE.md, the page's texts, the window."""
     if not name:
         return False
     p = Path(name)
-    if name in ("README.md", "SECURITY.md", "media/PHOLINK.md"):
+    if name in ("README.md", "SECURITY.md", "media/REMOTELINE.md"):
         return True
     if name.startswith("docs/") and p.suffix == ".md":
         return True

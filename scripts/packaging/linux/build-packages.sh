@@ -5,7 +5,7 @@
 # Usage (as root in the container, repo at the working directory):
 #   scripts/packaging/linux/build-packages.sh <output dir>
 # Env: FFMPEG_PREFIX  where the static FFmpeg is built/cached (default /opt/lunaris-ffmpeg)
-#      PHOLINK_TEST=1  also run the unit tests
+#      REMOTELINE_TEST=1  also run the unit tests
 #      CARGO_TARGET_DIR  cargo target dir (default ./target)
 set -euo pipefail
 
@@ -61,8 +61,8 @@ build_ffmpeg() {
 build_binaries() {
     export PKG_CONFIG_PATH="$FFMPEG_PREFIX/lib/pkgconfig" QMAKE=/usr/bin/qmake6
     cargo build --release --locked -p agent -p approval-helper --features agent/static-ffmpeg --target-dir "$TARGET"
-    if ldd "$TARGET/release/pholink" | grep -qE 'libav(codec|util)|libx264|libQt6'; then
-        echo "error: pholink links FFmpeg dynamically, or Qt" >&2; exit 1
+    if ldd "$TARGET/release/remoteline" | grep -qE 'libav(codec|util)|libx264|libQt6'; then
+        echo "error: remoteline links FFmpeg dynamically, or Qt" >&2; exit 1
     fi
 }
 
@@ -78,5 +78,5 @@ test_all() {
 }
 
 install_deps; install_rust; build_ffmpeg; build_binaries
-if [[ "${PHOLINK_TEST:-}" = 1 ]]; then test_all; fi
+if [[ "${REMOTELINE_TEST:-}" = 1 ]]; then test_all; fi
 bash scripts/packaging/linux/make-deb.sh "$TARGET" "$OUT" "$FFMPEG_PREFIX"

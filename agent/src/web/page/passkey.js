@@ -41,8 +41,8 @@ const create = async (signal) => {
     signal,
     publicKey: {
       challenge: random(),
-      rp: { id: location.hostname, name: 'PhoLink' },
-      user: { id: random(), name: 'PhoLink', displayName: 'PhoLink' },
+      rp: { id: location.hostname, name: 'RemoteLine' },
+      user: { id: random(), name: 'RemoteLine', displayName: 'RemoteLine' },
       pubKeyCredParams: [{ type: 'public-key', alg: -7 }],
       authenticatorSelection: { residentKey: 'preferred', userVerification: 'required' },
       attestation: 'none',

@@ -317,7 +317,7 @@ export class KeysMenu {
     const note = wake.state === 'waking' ? t('Đang làm sáng màn hình, lần {0}/{1}…', wake.n, TRIES)
       : wake.state === 'fetching' ? t('Đang lấy lại hình, lần {0}/{1}…', wake.n, TRIES)
         : wake.state === 'dark' ? `${t('Có hình nhưng vẫn đen. Thử bấm một phím, hoặc F5 để tải lại trang. Nếu máy đang khóa, có thể phải gõ mật khẩu của máy đó.')}${this.woken === false ? ` ${t('Máy kia báo không bật được màn hình.')}` : ''}`
-          : wake.state === 'none' ? t('Vẫn chưa có hình. Thử F5 để tải lại trang. Nếu máy kia đang ngủ, PhoLink không đánh thức được: phải bật ở máy đó.')
+          : wake.state === 'none' ? t('Vẫn chưa có hình. Thử F5 để tải lại trang. Nếu máy kia đang ngủ, RemoteLine không đánh thức được: phải bật ở máy đó.')
             : none ? t('Chưa có hình. Có thể màn hình máy kia đang tắt.') : t('Màn hình đang đen. Có thể máy kia đã tắt màn hình.');
     if (open) {
       if ($('offerText').textContent !== note) $('offerText').textContent = note;

@@ -1,0 +1,63 @@
+# RemoteLine as a system service, for a computer nobody signs in to at the
+# screen. It has no desktop session to show; what it captures is what the
+# graphics card puts out (X11 or KMS, where that is allowed).
+#
+# Installed, not enabled:
+#   sudo systemctl enable --now remoteline-system
+#   sudo remoteline --system pair
+# Data: /var/lib/remoteline. Log: journalctl -u remoteline-system
+[Unit]
+Description=RemoteLine (system service)
+Documentation=https://github.com/VoidThrum/remoteline
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/remoteline --cli --config /var/lib/remoteline/agent_config.json
+User=remoteline
+Group=remoteline
+WorkingDirectory=/var/lib/remoteline
+StateDirectory=remoteline
+StateDirectoryMode=0700
+# always: a stray kill (`pkill lunaris`) brings it back; `systemctl stop`
+# still stops it.
+Restart=always
+RestartSec=5
+
+# Settings and ports (>= 1024) need no privilege.
+CapabilityBoundingSet=
+AmbientCapabilities=
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+# Devices: GPU encoders (DRM render nodes, NVIDIA) and /dev/uinput for
+# remote input, nothing else. The remoteline user is in the video,
+# render and input groups (remoteline.sysusers).
+DevicePolicy=closed
+DeviceAllow=char-drm rw
+DeviceAllow=char-nvidia-frontend rw
+DeviceAllow=char-nvidia-uvm rw
+DeviceAllow=char-nvidia-caps rw
+DeviceAllow=/dev/uinput rw
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectProc=invisible
+# AF_NETLINK: WebRTC lists the network interfaces.
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK
+RestrictNamespaces=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+RemoveIPC=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallErrorNumber=EPERM
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

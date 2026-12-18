@@ -6,11 +6,11 @@
 # own, so no address or name of the real machine is in a picture. The screens
 # are virtual; the real one, the mouse and the config are out of reach.
 #
-# Usage: docs/images/make/run.sh <pholink> <pholink-helper>
+# Usage: docs/images/make/run.sh <remoteline> <remoteline-helper>
 # Needs: Xvfb, bwrap, unshare, ip, ffmpeg, python3-tk, python3-pil, node, dev-chrome
 set -u
 D="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"; export D
-export H="$HOME/.cache/pholink-pictures" DEV_CHROME_SLOT=lm
+export H="$HOME/.cache/remoteline-pictures" DEV_CHROME_SLOT=lm
 if [ "${1:-}" = --phone ]; then
     while ! ip link show v1 >/dev/null 2>&1; do sleep .1; done
     ip link set lo up; ip addr add 192.168.1.20/24 dev v1; ip link set v1 up; ip route add default via 192.168.1.10

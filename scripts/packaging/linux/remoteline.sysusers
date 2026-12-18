@@ -1,0 +1,7 @@
+# The account of remoteline-system.service (systemd-sysusers, sysusers.d(5)):
+# the service without a desktop. In video/render for hardware encoding, input for
+# remote keyboard/mouse (/dev/uinput).
+u remoteline - "RemoteLine (system service)" /var/lib/remoteline /usr/sbin/nologin
+m remoteline video
+m remoteline render
+m remoteline input

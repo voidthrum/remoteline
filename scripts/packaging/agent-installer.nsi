@@ -1,14 +1,14 @@
-; PhoLink installer for Windows.
+; RemoteLine installer for Windows.
 ; Built in CI from the repository root:
 ;   makensis /DVERSION=<x.y.z> scripts\packaging\agent-installer.nsi
-; expecting the command-line agent (pholink.exe, FFmpeg and MSVC runtime
-; DLLs) in .\pholink\ and the approval helper (windeployqt'ed) in
-; .\pholink-helper\.
+; expecting the command-line agent (remoteline.exe, FFmpeg and MSVC runtime
+; DLLs) in .\remoteline\ and the approval helper (windeployqt'ed) in
+; .\remoteline-helper\.
 ;
-; The agent runs as the PhoLinkService Windows service (as SYSTEM in the
+; The agent runs as the RemoteLineService Windows service (as SYSTEM in the
 ; console session, agent/src/win_service.rs), installed and started here. The
-; tray and window (pholink-helper.exe, Qt) start at logon. Devices are
-; added by an administrator, in the window or with pholink.exe --system pair.
+; tray and window (remoteline-helper.exe, Qt) start at logon. Devices are
+; added by an administrator, in the window or with remoteline.exe --system pair.
 
 !include "MUI2.nsh"
 
@@ -16,14 +16,14 @@
   !define VERSION "0.0.0"
 !endif
 
-!define APP     "PhoLink"
-!define EXE     "pholink.exe"
+!define APP     "RemoteLine"
+!define EXE     "remoteline.exe"
 !define UNINST  "Software\Microsoft\Windows\CurrentVersion\Uninstall\${APP}"
 
 Name "${APP}"
 ; One LZMA stream over all files: about a third smaller than the default.
 SetCompressor /SOLID lzma
-OutFile "..\..\pholink-installer.exe"
+OutFile "..\..\remoteline-installer.exe"
 InstallDir "$PROGRAMFILES64\${APP}"
 InstallDirRegKey HKLM "Software\${APP}" "InstallDir"
 RequestExecutionLevel admin
@@ -32,7 +32,7 @@ Unicode true
 !define MUI_ABORTWARNING
 !define MUI_ICON   "..\..\agent\icons\icon.ico"
 !define MUI_UNICON "..\..\agent\icons\icon.ico"
-!define MUI_FINISHPAGE_TEXT "PhoLink runs as a Windows service and starts with the computer.$\r$\n$\r$\nNext: open PhoLink (the bowl near the clock, or the Start menu) and choose $\"Let another device control this computer$\".$\r$\n$\r$\nSettings and log: %ProgramData%\PhoLink."
+!define MUI_FINISHPAGE_TEXT "RemoteLine runs as a Windows service and starts with the computer.$\r$\n$\r$\nNext: open RemoteLine (the bowl near the clock, or the Start menu) and choose $\"Let another device control this computer$\".$\r$\n$\r$\nSettings and log: %ProgramData%\RemoteLine."
 
 !insertmacro MUI_PAGE_WELCOME
 !insertmacro MUI_PAGE_LICENSE "..\..\LICENSE"
@@ -46,7 +46,7 @@ Unicode true
 !insertmacro MUI_LANGUAGE "English"
 
 
-; The agent's Windows service (PhoLinkService, `--install-service`, see
+; The agent's Windows service (RemoteLineService, `--install-service`, see
 ; agent/src/win_service.rs) runs the program from its install folder, which
 ; keeps the files in use. An install (also the app's silent update, `/S`)
 ; stops it before copying and starts it again afterwards when it was running.
@@ -164,7 +164,7 @@ Function un.BadRel
   Exch $R0
 FunctionEnd
 
-Section "PhoLink (service)" SecAgent
+Section "RemoteLine (service)" SecAgent
   SectionIn RO
   ; Shortcuts for everybody, also on an upgrade (and gone for everybody).
   SetShellVarContext all
@@ -186,34 +186,48 @@ Section "PhoLink (service)" SecAgent
     IntOp $0 $0 + 1
     Goto dir_dots
   dir_bad:
-    MessageBox MB_OK|MB_ICONSTOP "PhoLink runs as a service, so it has to be installed in a folder below $PROGRAMFILES64. If it was installed elsewhere before, uninstall it there first (its settings are kept)." /SD IDOK
+    MessageBox MB_OK|MB_ICONSTOP "RemoteLine runs as a service, so it has to be installed in a folder below $PROGRAMFILES64. If it was installed elsewhere before, uninstall it there first (its settings are kept)." /SD IDOK
     Abort
   dir_ok:
+  ; This program was called PhoLink. Its service, start-up entry and firewall
+  ; rule are taken away so that they do not hold the ports. Its settings are
+  ; copied by the new service at its first start (win_service.rs), and its
+  ; folder and uninstaller are left to the person (Apps list).
+  nsExec::Exec 'sc query PhoLinkService'
+  Pop $0
+  StrCmp $0 0 0 no_old_service
+    nsExec::Exec 'net stop PhoLinkService'
+    nsExec::Exec 'sc delete PhoLinkService'
+  no_old_service:
+  nsExec::Exec 'taskkill /IM "pholink.exe" /F'
+  nsExec::Exec 'taskkill /IM "pholink-helper.exe" /F'
+  DeleteRegValue HKLM "Software\Microsoft\Windows\CurrentVersion\Run" "PhoLinkHelper"
+  nsExec::Exec 'netsh advfirewall firewall delete rule name="PhoLink"'
   ; Stop the agent service (if installed and running) so its files can be replaced.
   StrCpy $ServiceWasRunning 0
   StrCpy $ServiceExisted 0
-  nsExec::Exec 'sc query PhoLinkService'
+  nsExec::Exec 'sc query RemoteLineService'
   Pop $0
   StrCmp $0 0 0 +2
     StrCpy $ServiceExisted 1
-  nsExec::Exec 'net stop PhoLinkService'
+  nsExec::Exec 'net stop RemoteLineService'
   Pop $0
   StrCmp $0 0 0 svc_not_running
     StrCpy $ServiceWasRunning 1
   svc_not_running:
   ; Replace a running copy on upgrade.
   nsExec::Exec 'taskkill /IM "${EXE}" /F'
-  nsExec::Exec 'taskkill /IM "pholink-helper.exe" /F'
+  nsExec::Exec 'taskkill /IM "remoteline-helper.exe" /F'
 
   ; A first install: settings found already may be another user's plant (any
   ; user can create a folder there, and keep it open). Set aside, not used.
   StrCmp $ServiceExisted 1 data_ok
-    IfFileExists "$APPDATA\PhoLink\*.*" 0 data_ok
+    IfFileExists "$APPDATA\RemoteLine\*.*" 0 data_ok
     System::Call 'kernel32::GetTickCount()i.r0'
     ClearErrors
-    Rename "$APPDATA\PhoLink" "$APPDATA\PhoLink.old.$0"
+    Rename "$APPDATA\RemoteLine" "$APPDATA\RemoteLine.old.$0"
     IfErrors 0 data_ok
-      MessageBox MB_OK|MB_ICONSTOP "The folder $APPDATA\PhoLink exists and is in use. Close what uses it, delete it, and install again." /SD IDOK
+      MessageBox MB_OK|MB_ICONSTOP "The folder $APPDATA\RemoteLine exists and is in use. Close what uses it, delete it, and install again." /SD IDOK
       Abort
   data_ok:
 
@@ -226,17 +240,17 @@ Section "PhoLink (service)" SecAgent
   Pop $0
   StrCmp $0 0 +2 0
     Abort "Could not restrict access to $INSTDIR"
-  File /r "..\..\pholink\*"
+  File /r "..\..\remoteline\*"
   WriteUninstaller "$INSTDIR\uninstall.exe"
   WriteRegStr HKLM "Software\${APP}" "InstallDir" "$INSTDIR"
 
   CreateDirectory "$SMPROGRAMS\${APP}"
   CreateShortcut "$SMPROGRAMS\${APP}\Uninstall ${APP}.lnk" "$INSTDIR\uninstall.exe"
-  File /r "..\..\pholink-helper\*"
+  File /r "..\..\remoteline-helper\*"
   ; Started at logon for every user, unelevated in each user's own session;
   ; users can turn it off in Task Manager's Startup apps.
-  WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\Run" "PhoLinkHelper" '"$INSTDIR\pholink-helper.exe"'
-  CreateShortcut "$SMPROGRAMS\${APP}\${APP}.lnk" "$INSTDIR\pholink-helper.exe" "--show"
+  WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\Run" "RemoteLineHelper" '"$INSTDIR\remoteline-helper.exe"'
+  CreateShortcut "$SMPROGRAMS\${APP}\${APP}.lnk" "$INSTDIR\remoteline-helper.exe" "--show"
 
   ; The page and the media, on networks the person trusts: not on "Public"
   ; ones (a cafe). No other port, and nothing of the program beyond these.
@@ -260,10 +274,10 @@ Section "-Service and records"
 
   WriteRegStr HKLM "${UNINST}" "DisplayName" "${APP}"
   WriteRegStr HKLM "${UNINST}" "DisplayVersion" "${VERSION}"
-  WriteRegStr HKLM "${UNINST}" "Publisher" "PhoLink"
+  WriteRegStr HKLM "${UNINST}" "Publisher" "RemoteLine"
   WriteRegStr HKLM "${UNINST}" "DisplayIcon" '"$INSTDIR\${EXE}"'
   WriteRegStr HKLM "${UNINST}" "UninstallString" '"$INSTDIR\uninstall.exe"'
-  WriteRegStr HKLM "${UNINST}" "URLInfoAbout" "https://github.com/VoidThrum/pholink"
+  WriteRegStr HKLM "${UNINST}" "URLInfoAbout" "https://github.com/VoidThrum/remoteline"
   WriteRegDWORD HKLM "${UNINST}" "NoModify" 1
   WriteRegDWORD HKLM "${UNINST}" "NoRepair" 1
 
@@ -274,11 +288,11 @@ Section "-Service and records"
     nsExec::ExecToLog '"$INSTDIR\${EXE}" --install-service'
     Pop $0
     StrCmp $0 0 +2
-      MessageBox MB_OK|MB_ICONEXCLAMATION "The PhoLink service could not be installed (exit code $0). Run $\"$INSTDIR\${EXE}$\" --install-service from an elevated prompt." /SD IDOK
+      MessageBox MB_OK|MB_ICONEXCLAMATION "The RemoteLine service could not be installed (exit code $0). Run $\"$INSTDIR\${EXE}$\" --install-service from an elevated prompt." /SD IDOK
     Goto svc_done
   svc_upgrade:
   StrCmp $ServiceWasRunning 1 0 svc_done
-    nsExec::Exec 'net start PhoLinkService'
+    nsExec::Exec 'net start RemoteLineService'
     Pop $0
   svc_done:
 
@@ -294,8 +308,8 @@ Section "Uninstall"
   ; The service first (it runs the program from this folder).
   nsExec::ExecToLog '"$INSTDIR\${EXE}" --uninstall-service'
   nsExec::Exec 'taskkill /IM "${EXE}" /F'
-  nsExec::Exec 'taskkill /IM "pholink-helper.exe" /F'
-  DeleteRegValue HKLM "Software\Microsoft\Windows\CurrentVersion\Run" "PhoLinkHelper"
+  nsExec::Exec 'taskkill /IM "remoteline-helper.exe" /F'
+  DeleteRegValue HKLM "Software\Microsoft\Windows\CurrentVersion\Run" "RemoteLineHelper"
   nsExec::Exec 'netsh advfirewall firewall delete rule name="${APP}"'
 
   Delete "$SMPROGRAMS\${APP}\${APP}.lnk"
@@ -341,6 +355,6 @@ Section "Uninstall"
   un_nolog:
   Delete "$INSTDIR\uninstall.exe"
   RMDir "$INSTDIR"
-  ; Settings in %ProgramData%\PhoLink (the service's) and
-  ; %APPDATA%\pholink are kept.
+  ; Settings in %ProgramData%\RemoteLine (the service's) and
+  ; %APPDATA%\remoteline are kept.
 SectionEnd

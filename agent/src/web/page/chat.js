@@ -82,7 +82,7 @@ export class Chat {
     this.mine.delete(id);
     if (!line) return;
     if (status === 'refused') { line.classList.add('failed'); this.note(t('Chưa gửi được: gửi nhanh quá, hoặc tin nhắn dài quá.')); }
-    if (status === 'unattended') this.note(t('Đã gửi, nhưng ở máy kia chưa mở cửa sổ PhoLink.'));
+    if (status === 'unattended') this.note(t('Đã gửi, nhưng ở máy kia chưa mở cửa sổ RemoteLine.'));
   }
 
   received(text) {

@@ -21,7 +21,7 @@ use crate::capture::{CapturedFrame, ScreenCapture};
 use crate::error::MediaError;
 use crate::types::*;
 
-/// X errors while `attached` looks (PhoLink).
+/// X errors while `attached` looks (RemoteLine).
 static X_ERRORS: AtomicU32 = AtomicU32::new(0);
 
 unsafe extern "C" fn counted(_: *mut xlib::Display, _: *mut xlib::XErrorEvent) -> libc::c_int {
@@ -185,7 +185,7 @@ impl X11Capture {
             libc::shmget(
                 libc::IPC_PRIVATE,
                 image_size,
-                // PhoLink: the picture of the screen is nobody else's to read.
+                // RemoteLine: the picture of the screen is nobody else's to read.
                 libc::IPC_CREAT | 0o600,
             )
         };

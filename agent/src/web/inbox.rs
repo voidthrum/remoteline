@@ -1,4 +1,4 @@
-//! The folder files are received in: `Downloads/PhoLink` of the user this
+//! The folder files are received in: `Downloads/RemoteLine` of the user this
 //! program runs as. Every step is relative to a folder that is open already,
 //! so nobody can put a link in the way between a look and a use.
 
@@ -61,7 +61,7 @@ mod here {
     /// What has to stay free.
     const FREE: u64 = 500 * 1024 * 1024;
     const DOWNLOADS: &str = "Downloads";
-    pub const FOLDER: &str = "PhoLink";
+    pub const FOLDER: &str = "RemoteLine";
 
     /// Not for a service (no login shell, or root): whose folder would it be?
     pub fn supported() -> bool {
@@ -268,7 +268,7 @@ mod tests {
 
         impl Dir {
             fn new() -> Self {
-                let dir = std::env::temp_dir().join(format!("pholink-inbox-{}", crate::pairing::to_hex(&crate::pairing::random_bytes(6))));
+                let dir = std::env::temp_dir().join(format!("remoteline-inbox-{}", crate::pairing::to_hex(&crate::pairing::random_bytes(6))));
                 std::fs::create_dir(&dir).unwrap();
                 std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o700)).unwrap();
                 Self(dir)
@@ -319,17 +319,17 @@ mod tests {
 
         #[test]
         fn links_and_folders_of_others_are_refused() {
-            for which in ["Downloads", "Downloads/PhoLink"] {
+            for which in ["Downloads", "Downloads/RemoteLine"] {
                 let (d, elsewhere) = (Dir::new(), Dir::new());
                 std::fs::create_dir_all(d.0.join(which).parent().unwrap()).unwrap();
                 symlink(&elsewhere.0, d.0.join(which)).unwrap();
                 assert!(Inbox::open(&d.0).is_err(), "{which}");
                 assert!(std::fs::read_dir(&elsewhere.0).unwrap().next().is_none());
             }
-            for (which, mode) in [("", 0o777), ("Downloads", 0o777), ("Downloads/PhoLink", 0o777), ("Downloads/PhoLink", 0o770)] {
+            for (which, mode) in [("", 0o777), ("Downloads", 0o777), ("Downloads/RemoteLine", 0o777), ("Downloads/RemoteLine", 0o770)] {
                 let d = Dir::new();
-                std::fs::create_dir_all(d.0.join("Downloads/PhoLink")).unwrap();
-                for p in ["Downloads", "Downloads/PhoLink"] {
+                std::fs::create_dir_all(d.0.join("Downloads/RemoteLine")).unwrap();
+                for p in ["Downloads", "Downloads/RemoteLine"] {
                     std::fs::set_permissions(d.0.join(p), std::fs::Permissions::from_mode(0o700)).unwrap();
                 }
                 assert!(Inbox::open(&d.0).is_ok());
@@ -339,7 +339,7 @@ mod tests {
             // A file, or a pipe, where the folder should be.
             let d = Dir::new();
             std::fs::create_dir(d.0.join("Downloads")).unwrap();
-            std::fs::write(d.0.join("Downloads/PhoLink"), "x").unwrap();
+            std::fs::write(d.0.join("Downloads/RemoteLine"), "x").unwrap();
             assert!(Inbox::open(&d.0).is_err());
         }
 

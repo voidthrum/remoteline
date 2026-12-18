@@ -2,7 +2,7 @@
 //! person here allowed it to, after the password was typed there once. Beside
 //! the device's own key, never instead of it: a passkey may be copied to other
 //! devices by whoever keeps it, and one passkey serves many computers.
-//! Only for PhoLink's page (direct.rs): a passkey belongs to a name.
+//! Only for RemoteLine's page (direct.rs): a passkey belongs to a name.
 
 use base64::Engine;
 use serde::{Deserialize, Serialize};

@@ -1,4 +1,4 @@
-//! Linux with ufw on: other devices do not get in until PhoLink's ports are
+//! Linux with ufw on: other devices do not get in until RemoteLine's ports are
 //! opened, which the person here is offered as a button (the system asks for
 //! their password). What ufw allows cannot be read without it: once done is
 //! remembered.
@@ -12,7 +12,7 @@ mod imp {
 
     fn done() -> Option<PathBuf> {
         let state = std::env::var_os("XDG_STATE_HOME").map(PathBuf::from).filter(|p| p.is_absolute());
-        Some(state.or_else(|| Some(PathBuf::from(std::env::var_os("HOME")?).join(".local/state")))?.join("pholink-firewall-open"))
+        Some(state.or_else(|| Some(PathBuf::from(std::env::var_os("HOME")?).join(".local/state")))?.join("remoteline-firewall-open"))
     }
 
     pub(super) fn is_on(conf: &str) -> bool {
@@ -21,13 +21,13 @@ mod imp {
 
     pub fn wanted() -> bool {
         std::fs::read_to_string("/etc/ufw/ufw.conf").is_ok_and(|c| is_on(&c))
-            && std::path::Path::new("/etc/ufw/applications.d/pholink").exists()
+            && std::path::Path::new("/etc/ufw/applications.d/remoteline").exists()
             && std::path::Path::new(PKEXEC).exists()
             && !done().is_some_and(|d| d.exists())
     }
 
     pub fn open() {
-        std::thread::spawn(|| match std::process::Command::new(PKEXEC).args([UFW, "allow", "pholink"]).status() {
+        std::thread::spawn(|| match std::process::Command::new(PKEXEC).args([UFW, "allow", "remoteline"]).status() {
             Ok(s) if s.success() => {
                 if let Some(done) = done() {
                     let _ = done.parent().map(std::fs::create_dir_all);

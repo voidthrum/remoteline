@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Regenerates the icons from assets/brand/pholink.svg. Needs rsvg-convert, python3.
+# Regenerates the icons from assets/brand/remoteline.svg. Needs rsvg-convert, python3.
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-SVG="$ROOT/assets/brand/pholink.svg"
+SVG="$ROOT/assets/brand/remoteline.svg"
 WORK="$(mktemp -d)"; trap 'rm -rf "$WORK"' EXIT
 png() { rsvg-convert -w "$1" -h "$1" "$SVG" -o "$2"; }
 png 256 "$ROOT/agent/icons/128x128@2x.png"

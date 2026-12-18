@@ -1,12 +1,12 @@
 # Release signing
 
-PhoLink signs `SHA256SUMS` with an Ed25519 key in `.github/workflows/release.yml` (using the `RELEASE_SIGNING_KEY` repository secret) and embeds the matching 32-byte public key in `updater/src/verify.rs`. Before publishing, the workflow checks that the secret matches `RELEASE_SIGNING_PUBLIC_KEY_B64` and produces a 64-byte raw signature in `SHA256SUMS.sig`.
+RemoteLine signs `SHA256SUMS` with an Ed25519 key in `.github/workflows/release.yml` (using the `RELEASE_SIGNING_KEY` repository secret) and embeds the matching 32-byte public key in `updater/src/verify.rs`. Before publishing, the workflow checks that the secret matches `RELEASE_SIGNING_PUBLIC_KEY_B64` and produces a 64-byte raw signature in `SHA256SUMS.sig`.
 
 You can also check downloads manually with the checksums on the release page or with GitHub's build attestation:
 
 ```sh
 sha256sum --ignore-missing -c SHA256SUMS
-gh attestation verify <file> --repo VoidThrum/pholink
+gh attestation verify <file> --repo VoidThrum/remoteline
 ```
 
 ## Key rules

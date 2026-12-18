@@ -25,7 +25,7 @@ test('the answer is waited for, not for ever, and nothing else is taken for it',
   for (const other of ['', '{', 'null', '{"type":"Woken","payload":{"ok":true}}', '{"type":"Error","payload":{"message":"busy"}}']) hear(other);
   hear('{"type":"WokeOther","payload":{"target_id":"this","status":"sent"}}');
   assert.equal(await asked, 'sent');
-  // An older PhoLink says nothing.
+  // An older RemoteLine says nothing.
   assert.equal(await ask({ send() {} }, [], () => {}, 20), 'silent');
 });
 

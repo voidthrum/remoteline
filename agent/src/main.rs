@@ -1,15 +1,15 @@
-//! `pholink`: PhoLink, a command-line program and daemon
+//! `remoteline`: RemoteLine, a command-line program and daemon
 //! without any window. It runs
 //!
 //! - on Linux as a systemd *user* service in a desktop session
-//!   (`pholink.service`, shares that session's screen), or as the
-//!   *system* service `pholink-system.service` on a headless machine
+//!   (`remoteline.service`, shares that session's screen), or as the
+//!   *system* service `remoteline-system.service` on a headless machine
 //!   (a VPS: connectors and direct access, no screen);
-//! - on Windows as the `PhoLinkService` service (win_service.rs).
+//! - on Windows as the `RemoteLineService` service (win_service.rs).
 //!
 //! Everything else is done in the window; the
-//! optional tray program `pholink-helper` lets the person at the
-//! computer accept connections. `pholink --help` lists the commands.
+//! optional tray program `remoteline-helper` lets the person at the
+//! computer accept connections. `remoteline --help` lists the commands.
 
 #[cfg(all(target_os = "macos", target_arch = "x86_64"))]
 #[no_mangle]

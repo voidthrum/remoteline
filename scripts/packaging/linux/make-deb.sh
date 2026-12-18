@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds pholink_<ver>_<arch>.deb (Ubuntu 24.04+, Debian 13+): the agent,
+# Builds remoteline_<ver>_<arch>.deb (Ubuntu 24.04+, Debian 13+): the agent,
 # its services and the window, in one package. Run on the build distro:
 # dpkg-shlibdeps computes the shared-library dependencies against it.
 #
@@ -39,17 +39,17 @@ DESKTOP="xdg-desktop-portal, libnotify-bin, pipewire, mesa-va-drivers, intel-med
 
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
-ROOTFS="$WORK/pholink"
+ROOTFS="$WORK/remoteline"
 bash "$HERE/stage.sh" "$TARGET" "$ROOTFS" "$FFMPEG"
-strip --strip-unneeded "$ROOTFS/usr/bin/pholink" "$ROOTFS/usr/bin/pholink-helper"
+strip --strip-unneeded "$ROOTFS/usr/bin/remoteline" "$ROOTFS/usr/bin/remoteline-helper"
 
 mkdir -p "$WORK/debian" "$ROOTFS/DEBIAN"
-printf 'Source: pholink\n' > "$WORK/debian/control"
+printf 'Source: remoteline\n' > "$WORK/debian/control"
 shlibs() { (cd "$WORK" && dpkg-shlibdeps -O -e "$1" 2>/dev/null | sed -n 's/^shlibs:Depends=//p'); }
-DEPENDS="$(shlibs "$ROOTFS/usr/bin/pholink")"
-WINDOW="$(shlibs "$ROOTFS/usr/bin/pholink-helper")"
+DEPENDS="$(shlibs "$ROOTFS/usr/bin/remoteline")"
+WINDOW="$(shlibs "$ROOTFS/usr/bin/remoteline-helper")"
 if grep -qi 'qt6' <<<"$DEPENDS"; then
-    echo "error: pholink links Qt ($DEPENDS); it must not" >&2
+    echo "error: remoteline links Qt ($DEPENDS); it must not" >&2
     exit 1
 fi
 # A dependency on Qt's private ABI pins the package to the exact Qt version of
@@ -61,15 +61,19 @@ fi
 WINDOW="$(qt_package_alternatives <<<"$WINDOW")"
 
 cat > "$ROOTFS/DEBIAN/control" <<EOF
-Package: pholink
+Package: remoteline
 Version: $VERSION
 Architecture: $ARCH
-Maintainer: PhoLink <noreply@lunaris.invalid>
+Maintainer: RemoteLine <noreply@lunaris.invalid>
 Section: net
 Priority: optional
-Homepage: https://github.com/VoidThrum/pholink
+Homepage: https://github.com/VoidThrum/remoteline
 Installed-Size: $(du -sk "$ROOTFS" | cut -f1)
 Depends: $DEPENDS
+Conflicts: pholink
+Replaces: pholink
+Breaks: pholink
+Provides: pholink
 Recommends: $WINDOW, $QML, $DESKTOP
 Description: control this computer from a browser on the LAN or VPN
  Serves a page on https port 6868 that shows this computer's screen and takes
@@ -80,15 +84,32 @@ cat > "$ROOTFS/DEBIAN/postinst" <<'EOF'
 #!/bin/sh
 set -e
 if [ "$1" = configure ]; then
-    if command -v systemd-sysusers >/dev/null; then
-        systemd-sysusers pholink.conf >/dev/null 2>&1 || true
+    # This program was called PhoLink. The system service's data (paired
+    # devices, certificate) is copied once to its new folder; the old one stays,
+    # for the admin to remove. The service is not enabled for them.
+    if [ -d /var/lib/pholink ] && [ ! -e /var/lib/remoteline ]; then
+        cp -a /var/lib/pholink /var/lib/remoteline.moving \
+            && mv /var/lib/remoteline.moving /var/lib/remoteline \
+            && echo "RemoteLine took over the data of PhoLink in /var/lib/pholink. If it ran as a system service: sudo systemctl enable --now remoteline-system" >&2 \
+            || rm -rf /var/lib/remoteline.moving
+        MOVED_FROM_PHOLINK=1
     fi
-    if ! getent passwd pholink >/dev/null; then
-        adduser --system --group --home /var/lib/pholink --no-create-home \
-            --shell /usr/sbin/nologin pholink >/dev/null 2>&1 || true
+    # A program of the old name still running keeps the port: it is ended, and
+    # the new one starts at the next login (or: systemctl --user start remoteline).
+    pkill -x pholink >/dev/null 2>&1 || true
+    pkill -x pholink-helper >/dev/null 2>&1 || true
+    if command -v systemd-sysusers >/dev/null; then
+        systemd-sysusers remoteline.conf >/dev/null 2>&1 || true
+    fi
+    if ! getent passwd remoteline >/dev/null; then
+        adduser --system --group --home /var/lib/remoteline --no-create-home \
+            --shell /usr/sbin/nologin remoteline >/dev/null 2>&1 || true
         for g in video render input; do
-            if getent group "$g" >/dev/null; then adduser pholink "$g" >/dev/null 2>&1 || true; fi
+            if getent group "$g" >/dev/null; then adduser remoteline "$g" >/dev/null 2>&1 || true; fi
         done
+    fi
+    if [ -n "${MOVED_FROM_PHOLINK:-}" ] && [ -d /var/lib/remoteline ]; then
+        chown -R remoteline:remoteline /var/lib/remoteline 2>/dev/null || true
     fi
     modprobe uinput 2>/dev/null || true
     if command -v udevadm >/dev/null; then
@@ -100,17 +121,17 @@ if [ "$1" = configure ]; then
         # The capture service (root) is for who turns it on. Before 0.9.7 the
         # package did: that is taken back once.
         if [ -n "$2" ] && dpkg --compare-versions "$2" lt 0.9.7; then
-            systemctl disable --now pholink-capture.service >/dev/null 2>&1 || true
+            systemctl disable --now remoteline-capture.service >/dev/null 2>&1 || true
         fi
         if [ -n "$2" ]; then
             # Upgrade: keep the admin's choices, run the new binary. (Agents
             # run by users restart themselves once their file is replaced.)
             # The capture service runs while enabled, also when something
             # stopped it (try-restart alone would leave it off).
-            if systemctl -q is-enabled pholink-capture.service 2>/dev/null; then
-                systemctl restart pholink-capture.service >/dev/null 2>&1 || true
+            if systemctl -q is-enabled remoteline-capture.service 2>/dev/null; then
+                systemctl restart remoteline-capture.service >/dev/null 2>&1 || true
             fi
-            systemctl try-restart pholink-system.service >/dev/null 2>&1 || true
+            systemctl try-restart remoteline-system.service >/dev/null 2>&1 || true
         fi
     fi
 fi
@@ -119,7 +140,7 @@ cat > "$ROOTFS/DEBIAN/prerm" <<'EOF'
 #!/bin/sh
 set -e
 if [ "$1" = remove ] && [ -d /run/systemd/system ]; then
-    systemctl disable --now pholink-capture.service pholink-system.service >/dev/null 2>&1 || true
+    systemctl disable --now remoteline-capture.service remoteline-system.service >/dev/null 2>&1 || true
 fi
 EOF
 cat > "$ROOTFS/DEBIAN/postrm" <<'EOF'
@@ -129,16 +150,16 @@ if [ -d /run/systemd/system ]; then
     systemctl daemon-reload >/dev/null 2>&1 || true
 fi
 # Purge: the system service's data (its certificate and paired devices) goes
-# too; the users' own configs (~/.config/pholink) stay.
+# too; the users' own configs (~/.config/remoteline) stay.
 if [ "$1" = purge ]; then
-    rm -rf /var/lib/pholink
+    rm -rf /var/lib/remoteline
 fi
 EOF
 chmod 755 "$ROOTFS/DEBIAN/postinst" "$ROOTFS/DEBIAN/prerm" "$ROOTFS/DEBIAN/postrm"
 # Files under /etc are the admin's to change (and to keep on upgrades).
 (cd "$ROOTFS" && find etc -type f -printf '/%p\n') > "$ROOTFS/DEBIAN/conffiles"
 
-DEB="$OUT/pholink_${VERSION}_${ARCH}.deb"
+DEB="$OUT/remoteline_${VERSION}_${ARCH}.deb"
 dpkg-deb --build --root-owner-group "$ROOTFS" "$DEB" >/dev/null
 echo "Built $DEB"
 dpkg-deb --field "$DEB" Depends Recommends

@@ -3,13 +3,13 @@
 <plist version="1.0">
 <dict>
     <key>CFBundleName</key>
-    <string>PhoLink</string>
+    <string>RemoteLine</string>
     <key>CFBundleDisplayName</key>
-    <string>PhoLink</string>
+    <string>RemoteLine</string>
     <key>CFBundleIdentifier</key>
-    <string>io.github.voidthrum.pholink</string>
+    <string>io.github.voidthrum.remoteline</string>
     <key>CFBundleExecutable</key>
-    <string>pholink</string>
+    <string>remoteline</string>
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleVersion</key>

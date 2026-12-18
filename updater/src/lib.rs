@@ -12,13 +12,13 @@ pub mod verify;
 pub mod version;
 
 /// GitHub repository the releases come from.
-pub const REPO: &str = "VoidThrum/pholink";
+pub const REPO: &str = "VoidThrum/remoteline";
 /// The latest stable release (GitHub leaves drafts and prereleases out).
-pub const LATEST_RELEASE_API: &str = "https://api.github.com/repos/VoidThrum/pholink/releases/latest";
+pub const LATEST_RELEASE_API: &str = "https://api.github.com/repos/VoidThrum/remoteline/releases/latest";
 /// Where a person downloads a release by hand.
-pub const RELEASES_PAGE: &str = "https://github.com/VoidThrum/pholink/releases/latest";
+pub const RELEASES_PAGE: &str = "https://github.com/VoidThrum/remoteline/releases/latest";
 /// Release files are only ever downloaded from under this address.
-pub const DOWNLOAD_PREFIX: &str = "https://github.com/VoidThrum/pholink/releases/download/";
+pub const DOWNLOAD_PREFIX: &str = "https://github.com/VoidThrum/remoteline/releases/download/";
 /// Generic User-Agent: nothing about the user or the computer is sent.
 pub const USER_AGENT: &str = "lunaris-updater";
 /// This build's version (the workspace version, root Cargo.toml).

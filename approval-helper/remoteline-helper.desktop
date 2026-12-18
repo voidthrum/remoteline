@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=RemoteLine
+Comment=Shows who controls this computer and asks before another device takes over
+Exec=/usr/lib/remoteline/start-session
+Icon=remoteline
+Terminal=false
+NoDisplay=true
+X-GNOME-Autostart-enabled=true

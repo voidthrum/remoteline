@@ -3,14 +3,14 @@
 On Wayland the agent normally captures through xdg-desktop-portal and
 PipeWire. The portal makes a person at the computer click "Share" once
 (a restore token remembers the answer afterwards). That rules out truly
-unattended access, so PhoLink ships a small root service that reads the
+unattended access, so RemoteLine ships a small root service that reads the
 screen through DRM/KMS and hands it to the agent in the user's session.
 
 It is off unless you turn it on (since 0.9.7; earlier packages turned it on,
 and an upgrade from one of those turns it off once):
 
 ```
-sudo systemctl enable --now pholink-capture
+sudo systemctl enable --now remoteline-capture
 ```
 
 Only do this on Wayland, for a computer nobody sits at. While it runs, other
@@ -25,8 +25,8 @@ author of Lunaris, written from the kernel UAPI headers).
 ## Architecture
 
 ```
-root: pholink --capture-service                   user session: pholink
-(pholink-capture.service)                         (started at login)
+root: remoteline --capture-service                   user session: remoteline
+(remoteline-capture.service)                         (started at login)
 ┌───────────────────────────────────┐            ┌──────────────────────────────┐
 │ every /dev/dri/card*:             │  frames    │ DrmServiceCapture            │
 │  GETRESOURCES/CONNECTOR/CRTC      │ ─────────▶ │  (lunaris-media ScreenCapture)│
@@ -35,7 +35,7 @@ root: pholink --capture-service                   user session: pholink
 │  cursor plane: CRTC_X/Y + pixels  │ ◀───────── │  → encode, network, input     │
 │ auth: SO_PEERCRED, logind, exe    │  Start/Ack │    (uinput, unchanged)        │
 └───────────────────────────────────┘            └──────────────────────────────┘
-          /run/pholink/capture.sock (dir root 0755, socket 0666)
+          /run/remoteline/capture.sock (dir root 0755, socket 0666)
 ```
 
 * The service never encodes, never opens a network socket (systemd also
@@ -57,7 +57,7 @@ root: pholink --capture-service                   user session: pholink
   uses KMS, even when they are available, so the person at the computer
   approves through the portal and the desktop shows its sharing indicator.
   (The portal's restore token still remembers an earlier approval.) It
-  applies when the agent starts (`pholink set wayland-capture ...`, then
+  applies when the agent starts (`remoteline set wayland-capture ...`, then
   restart it). `LUNARIS_CAPTURE` is a developer override and
   wins over the setting.
 * With the service the agent can list and show every monitor. The portal
@@ -126,8 +126,8 @@ is about who gets frames.
    compared by device and inode. Allow-listed files and all their parent
    directories must be owned by root and not writable by group/others, so an
    unprivileged user cannot replace them. The package allows
-   `/usr/bin/pholink` (itself: the agent of the user's session, run as
-   the systemd user service `pholink`).
+   `/usr/bin/remoteline` (itself: the agent of the user's session, run as
+   the systemd user service `remoteline`).
 3. No `LD_PRELOAD`/`LD_AUDIT` (nor `LD_LIBRARY_PATH` for normal binaries)
    and no tracer attached (`TracerPid`).
 4. The pid really is the connecting process: `SO_PEERPIDFD` liveness check,
@@ -199,7 +199,7 @@ because the agent binary links Qt/FFmpeg; worth trying.)
   XWayland names may not match KMS connector names (single-monitor laptops
   are unaffected; otherwise monitors are assumed left to right).
 * Only the agent of the active desktop user gets frames: the headless system
-  service `pholink-system` (user `pholink`) never does.
+  service `remoteline-system` (user `remoteline`) never does.
 * Multi-GPU: displays on several GPUs are listed; the encoder follows the
   GPU of the display being streamed. Buffers with planes in separate buffer
   objects are not supported (not seen on scan-out buffers).
@@ -211,7 +211,7 @@ greeter's framebuffers; what is missing is a client allowed to receive them
 and a place to run the encoder:
 
 * A second mode of the service for "no active user session": accept the
-  root-run headless agent (`pholink --cli` as a system service, or a
+  root-run headless agent (`remoteline --cli` as a system service, or a
   dedicated `--login-screen` helper) when the active session's class is
   `greeter`, and stop serving it as soon as a user session becomes active.
 * Input at the greeter needs uinput from that root helper (no user agent).

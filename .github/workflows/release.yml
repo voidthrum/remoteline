@@ -42,13 +42,13 @@ jobs:
 
       - name: Build package and test
         env:
-          PHOLINK_TEST: '1'
+          REMOTELINE_TEST: '1'
         run: bash scripts/packaging/linux/build-packages.sh dist
 
       - name: Upload package
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: pholink-deb
+          name: remoteline-deb
           path: dist/*
 
   test-session:
@@ -63,13 +63,13 @@ jobs:
       - name: Download package
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
-          name: pholink-deb
+          name: remoteline-deb
           path: dist
 
       - name: Install
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends ./dist/pholink_*.deb xvfb python3-tk x11-xserver-utils \
+          sudo apt-get install -y --no-install-recommends ./dist/remoteline_*.deb xvfb python3-tk x11-xserver-utils \
             qt6-declarative-dev-tools qml6-module-qttest qml6-module-qtquick qml6-module-qtquick-controls \
             qml6-module-qtquick-layouts qml6-module-qtquick-templates qml6-module-qtquick-window qml6-module-qtqml-workerscript
 
@@ -77,11 +77,11 @@ jobs:
         run: timeout 300 bash approval-helper/tests/run.sh
 
       - name: The page
-        run: bash agent/tests/session/ci.sh /usr/bin/pholink
+        run: bash agent/tests/session/ci.sh /usr/bin/remoteline
 
       - name: Log
         if: failure()
-        run: tail -80 ~/.cache/pholink-session/log || true
+        run: tail -80 ~/.cache/remoteline-session/log || true
 
   test-linux:
     name: Install on ${{ matrix.image }}
@@ -99,7 +99,7 @@ jobs:
       - name: Download package
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
-          name: pholink-deb
+          name: remoteline-deb
           path: dist
 
       - name: Install and start
@@ -261,21 +261,21 @@ jobs:
         run: |
           # Two self-contained folders that the installer puts in one install
           # folder (the agent only lets a helper from its own folder answer):
-          #   pholink/            the command-line agent (the PhoLinkService
+          #   remoteline/            the command-line agent (the RemoteLineService
           #                             service runs it; no Qt), FFmpeg, the MSVC runtime
-          #   pholink-helper/  the optional tray (Qt + its QML modules)
-          New-Item -ItemType Directory -Force -Path pholink, pholink-helper
-          Copy-Item target/release/pholink.exe -Destination pholink/
-          Copy-Item "$env:VCToolsRedistDir/x64/Microsoft.VC143.CRT/*.dll" -Destination pholink/
-          Copy-Item "C:/ffmpeg/bin/*.dll" -Destination pholink/
-          Copy-Item LICENSE, scripts/packaging/THIRD-PARTY-NOTICES.md -Destination pholink/
+          #   remoteline-helper/  the optional tray (Qt + its QML modules)
+          New-Item -ItemType Directory -Force -Path remoteline, remoteline-helper
+          Copy-Item target/release/remoteline.exe -Destination remoteline/
+          Copy-Item "$env:VCToolsRedistDir/x64/Microsoft.VC143.CRT/*.dll" -Destination remoteline/
+          Copy-Item "C:/ffmpeg/bin/*.dll" -Destination remoteline/
+          Copy-Item LICENSE, scripts/packaging/THIRD-PARTY-NOTICES.md -Destination remoteline/
 
-          Copy-Item target/release/pholink-helper.exe -Destination pholink-helper/
-          & "${env:QT_ROOT_DIR}/bin/windeployqt.exe" --qmldir approval-helper/qml --no-translations --no-opengl-sw --no-compiler-runtime pholink-helper/pholink-helper.exe
+          Copy-Item target/release/remoteline-helper.exe -Destination remoteline-helper/
+          & "${env:QT_ROOT_DIR}/bin/windeployqt.exe" --qmldir approval-helper/qml --no-translations --no-opengl-sw --no-compiler-runtime remoteline-helper/remoteline-helper.exe
           if ($LASTEXITCODE -ne 0) { throw "windeployqt failed" }
           # Drop what the helper does not use (see the script; it adds the MSVC runtime).
-          ./scripts/packaging/windows/prune-qt.ps1 -Dir pholink-helper
-          Get-ChildItem pholink, pholink-helper | Select-Object -First 60 Name
+          ./scripts/packaging/windows/prune-qt.ps1 -Dir remoteline-helper
+          Get-ChildItem remoteline, remoteline-helper | Select-Object -First 60 Name
 
           # Smoke tests with nothing but Windows on PATH and the build machine's
           # Qt hidden: a missing DLL makes the process die at load (0xC0000135).
@@ -283,17 +283,17 @@ jobs:
           # its status (no config yet); the helper exits at once here (no agent
           # service to answer for) after loading its DLLs.
           $clean = "C:\Windows\System32;C:\Windows"
-          $p = Start-Process pholink/pholink.exe -ArgumentList "--help" -PassThru -Wait -NoNewWindow -Environment @{ PATH = $clean }
-          if ($p.ExitCode -ne 0) { throw "pholink --help exited with $($p.ExitCode)" }
-          $p = Start-Process pholink/pholink.exe -ArgumentList "--config", "$env:RUNNER_TEMP\smoke_config.json", "status" -PassThru -Wait -NoNewWindow -Environment @{ PATH = $clean }
-          if ($p.ExitCode -ne 0) { throw "pholink status exited with $($p.ExitCode)" }
-          $p = Start-Process pholink-helper/pholink-helper.exe -PassThru -Wait -Environment @{ PATH = $clean }
-          if ($p.ExitCode -ne 0) { throw "pholink-helper exited with $($p.ExitCode)" }
+          $p = Start-Process remoteline/remoteline.exe -ArgumentList "--help" -PassThru -Wait -NoNewWindow -Environment @{ PATH = $clean }
+          if ($p.ExitCode -ne 0) { throw "remoteline --help exited with $($p.ExitCode)" }
+          $p = Start-Process remoteline/remoteline.exe -ArgumentList "--config", "$env:RUNNER_TEMP\smoke_config.json", "status" -PassThru -Wait -NoNewWindow -Environment @{ PATH = $clean }
+          if ($p.ExitCode -ne 0) { throw "remoteline status exited with $($p.ExitCode)" }
+          $p = Start-Process remoteline-helper/remoteline-helper.exe -PassThru -Wait -Environment @{ PATH = $clean }
+          if ($p.ExitCode -ne 0) { throw "remoteline-helper exited with $($p.ExitCode)" }
 
           # The zip: both in one folder, as installed.
-          New-Item -ItemType Directory -Force -Path pholink-zip
-          Copy-Item -Recurse pholink/*, pholink-helper/* -Destination pholink-zip/ -Force
-          Compress-Archive -Path pholink-zip/* -DestinationPath pholink-windows.zip
+          New-Item -ItemType Directory -Force -Path remoteline-zip
+          Copy-Item -Recurse remoteline/*, remoteline-helper/* -Destination remoteline-zip/ -Force
+          Compress-Archive -Path remoteline-zip/* -DestinationPath remoteline-windows.zip
 
           $version = (Select-String -Path Cargo.toml -Pattern '^version = "(.*)"' | Select-Object -First 1).Matches[0].Groups[1].Value
           makensis /DVERSION=$version scripts/packaging/agent-installer.nsi
@@ -303,14 +303,14 @@ jobs:
       - name: Upload Agent Artifact
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: pholink-windows
-          path: pholink-windows.zip
+          name: remoteline-windows
+          path: remoteline-windows.zip
 
       - name: Upload Agent Installer Artifact
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: pholink-windows-installer
-          path: pholink-installer.exe
+          name: remoteline-windows-installer
+          path: remoteline-installer.exe
 
       # After packaging, so that one run shows both; a failure still fails it.
       - name: Test
@@ -345,7 +345,7 @@ jobs:
       - name: Download packages
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
-          pattern: pholink-*
+          pattern: remoteline-*
           path: artifacts
 
       - name: Names, checksums, and signature
@@ -353,13 +353,13 @@ jobs:
           RELEASE_SIGNING_KEY: ${{ secrets.RELEASE_SIGNING_KEY }}
         run: |
           mkdir release
-          mv artifacts/pholink-deb/pholink_*.deb release/
-          mv artifacts/pholink-windows-installer/pholink-installer.exe "release/pholink_${GITHUB_REF_NAME#v}_windows_x64_setup.exe"
-          mv artifacts/pholink-windows/pholink-windows.zip "release/pholink_${GITHUB_REF_NAME#v}_windows_x64.zip"
+          mv artifacts/remoteline-deb/remoteline_*.deb release/
+          mv artifacts/remoteline-windows-installer/remoteline-installer.exe "release/remoteline_${GITHUB_REF_NAME#v}_windows_x64_setup.exe"
+          mv artifacts/remoteline-windows/remoteline-windows.zip "release/remoteline_${GITHUB_REF_NAME#v}_windows_x64.zip"
           (
             cd release
             printf '# lunaris %s\n' "${GITHUB_REF_NAME#v}" > SHA256SUMS
-            sha256sum -- pholink_* >> SHA256SUMS
+            sha256sum -- remoteline_* >> SHA256SUMS
             cat SHA256SUMS
           )
           if [ -z "$RELEASE_SIGNING_KEY" ]; then
@@ -380,7 +380,7 @@ jobs:
           test "$(wc -c < release/SHA256SUMS.sig)" -eq 64
 
       # Says, signed by GitHub, which commit and workflow made these files:
-      # gh attestation verify <file> --repo VoidThrum/pholink
+      # gh attestation verify <file> --repo VoidThrum/remoteline
       - name: Attest where they were built
         uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be # v2
         with:
@@ -391,4 +391,4 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           { cat "docs/releases/$GITHUB_REF_NAME.md"; echo; echo '## SHA-256'; echo; echo '```'; cat release/SHA256SUMS; echo '```'; echo; echo "Built by GitHub Actions from commit $GITHUB_SHA ([log]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID))."; } > notes.md
-          gh release create "$GITHUB_REF_NAME" release/* --verify-tag --title "PhoLink ${GITHUB_REF_NAME#v}" --notes-file notes.md
+          gh release create "$GITHUB_REF_NAME" release/* --verify-tag --title "RemoteLine ${GITHUB_REF_NAME#v}" --notes-file notes.md

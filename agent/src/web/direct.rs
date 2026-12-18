@@ -1,4 +1,4 @@
-//! The way in for a page that is not served here: PhoLink's own page on
+//! The way in for a page that is not served here: RemoteLine's own page on
 //! GitHub, loaded over ordinary HTTPS, connects by WebTransport (QUIC) and is
 //! told by its link which certificate to expect. The browser checks that
 //! before it sends anything, so nobody can be in between, and there is no
@@ -26,7 +26,7 @@ use super::listener::{admit, run_session, Incoming, Known, Open, Outgoing, Share
 
 /// The only pages that may connect (checked on the request's `Origin`).
 pub const PAGE_ORIGIN: &str = "https://voidthrum.github.io";
-pub const PAGE: &str = "https://voidthrum.github.io/pholink/";
+pub const PAGE: &str = "https://voidthrum.github.io/remoteline/";
 
 const DAY: u64 = 24 * 3600;
 /// Browsers take a certificate named by its hash only when it is valid for at
@@ -797,7 +797,7 @@ mod tests {
     #[test]
     fn certificates_are_short_lived_and_known_ahead() {
         let now = 1_800_000_000;
-        let dir = std::env::temp_dir().join(format!("pholink-certs-{}", uuid::Uuid::new_v4().simple()));
+        let dir = std::env::temp_dir().join(format!("remoteline-certs-{}", uuid::Uuid::new_v4().simple()));
         std::fs::create_dir_all(&dir).unwrap();
         let first = Certs::open(Some(&dir), now).unwrap();
         let hashes = first.hashes(now);
@@ -825,7 +825,7 @@ mod tests {
     #[test]
     fn a_wrong_clock_costs_no_certificate() {
         let now = 1_800_000_000;
-        let dir = std::env::temp_dir().join(format!("pholink-clock-{}", uuid::Uuid::new_v4().simple()));
+        let dir = std::env::temp_dir().join(format!("remoteline-clock-{}", uuid::Uuid::new_v4().simple()));
         std::fs::create_dir_all(&dir).unwrap();
         let told = Certs::open(Some(&dir), now).unwrap().hashes(now);
         for wrong in [now + 20 * 365 * DAY, now + 30 * 365 * DAY, 0] {
@@ -843,7 +843,7 @@ mod tests {
     /// The page served here needs none of this: it goes on without.
     #[test]
     fn unreadable_certificates_leave_the_served_page() {
-        let dir = std::env::temp_dir().join(format!("pholink-site-{}", uuid::Uuid::new_v4().simple()));
+        let dir = std::env::temp_dir().join(format!("remoteline-site-{}", uuid::Uuid::new_v4().simple()));
         std::fs::create_dir_all(&dir).unwrap();
         std::fs::write(dir.join(FILE), "{").unwrap();
         let site = super::super::open(Some(&dir)).unwrap();

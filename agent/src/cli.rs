@@ -75,7 +75,7 @@ fn apply(config: &mut AgentConfig, key: SettingKey, value: &str) -> Res<()> {
     Ok(())
 }
 
-/// `pholink set KEY VALUE`.
+/// `remoteline set KEY VALUE`.
 pub fn set(config_path: &str, key: SettingKey, value: &str) -> Res<()> {
     let mut config = if std::path::Path::new(config_path).exists() {
         crate::pairing::load_config(config_path).map_err(|e| format!("cannot read {config_path}: {e}"))?
@@ -89,7 +89,7 @@ pub fn set(config_path: &str, key: SettingKey, value: &str) -> Res<()> {
     crate::pairing::save_config(&config, config_path)?;
     println!("Saved in {config_path}.");
     if matches!(crate::status::read(config_path), Seen::Running(_)) {
-        println!("It is used once PhoLink starts again: {}", restart_hint(config_path));
+        println!("It is used once RemoteLine starts again: {}", restart_hint(config_path));
     }
     Ok(())
 }
@@ -97,11 +97,11 @@ pub fn set(config_path: &str, key: SettingKey, value: &str) -> Res<()> {
 fn restart_hint(config_path: &str) -> &'static str {
     let system = crate::system_config_path().is_some_and(|p| p.to_string_lossy() == config_path);
     if cfg!(target_os = "windows") {
-        "Restart-Service PhoLinkService"
+        "Restart-Service RemoteLineService"
     } else if system {
-        "sudo systemctl restart pholink-system"
+        "sudo systemctl restart remoteline-system"
     } else {
-        "systemctl --user restart pholink"
+        "systemctl --user restart remoteline"
     }
 }
 
@@ -120,7 +120,7 @@ fn plain(value: &serde_json::Value) -> String {
     value.as_str().unwrap_or_default().chars().filter(|c| !c.is_control()).collect()
 }
 
-/// `pholink password`.
+/// `remoteline password`.
 pub fn password(config_path: &str, random: bool) -> Res<()> {
     let password = if random { crate::pairing::generate_password() } else { read_stdin_line("the new password")? };
     ask(config_path, Request::Password { password: password.clone() })?;
@@ -131,7 +131,7 @@ pub fn password(config_path: &str, random: bool) -> Res<()> {
     Ok(())
 }
 
-/// `pholink address`.
+/// `remoteline address`.
 pub fn address(config_path: &str) -> Res<()> {
     let made = ask(config_path, Request::Address)?;
     println!("Open this in a browser that is paired already: it then finds this computer again.");
@@ -139,12 +139,12 @@ pub fn address(config_path: &str) -> Res<()> {
     Ok(())
 }
 
-/// `pholink devices`.
+/// `remoteline devices`.
 pub fn devices(config_path: &str) -> Res<()> {
     let answer = ask(config_path, Request::Devices)?;
     let devices = answer["devices"].as_array().cloned().unwrap_or_default();
     if devices.is_empty() {
-        println!("No devices. `pholink pair` adds one.");
+        println!("No devices. `remoteline pair` adds one.");
     }
     for d in devices {
         let now = if d["control"] == true { "in control" } else if d["connected"] == true { "connected" } else { "" };
@@ -153,7 +153,7 @@ pub fn devices(config_path: &str) -> Res<()> {
     Ok(())
 }
 
-/// `pholink log`.
+/// `remoteline log`.
 pub fn log(config_path: &str, device: Option<&str>) -> Res<()> {
     let answer = ask(config_path, Request::Log { device: device.unwrap_or_default().into() })?;
     for e in answer["log"].as_array().into_iter().flatten().rev() {
@@ -189,14 +189,14 @@ fn iso(unix: u64) -> String {
     format!("{year:04}-{month:02}-{day:02}T{:02}:{:02}:{:02}Z", secs / 3600, secs / 60 % 60, secs % 60)
 }
 
-/// `pholink revoke ID`.
+/// `remoteline revoke ID`.
 pub fn revoke(config_path: &str, id: &str) -> Res<()> {
     ask(config_path, Request::Revoke { id: id.into() })?;
     println!("Removed; what it had open has ended.");
     Ok(())
 }
 
-/// `pholink pair`: only with a person at the terminal.
+/// `remoteline pair`: only with a person at the terminal.
 pub fn pair(config_path: &str, trust_network: bool, code: bool, link: bool, view: bool) -> Res<()> {
     if !std::io::stdin().is_terminal() {
         return Err("a person has to accept the device: run this in a terminal".into());
@@ -255,9 +255,9 @@ pub fn pair(config_path: &str, trust_network: bool, code: bool, link: bool, view
     Ok(())
 }
 
-/// `pholink status`.
+/// `remoteline status`.
 pub async fn status(config_path: &str) -> Res<()> {
-    println!("PhoLink {}", env!("CARGO_PKG_VERSION"));
+    println!("RemoteLine {}", env!("CARGO_PKG_VERSION"));
     println!("Config:    {config_path}");
     let config = match std::path::Path::new(config_path).exists() {
         true => crate::pairing::load_config(config_path).map_err(|e| format!("cannot read {config_path}: {e}"))?,

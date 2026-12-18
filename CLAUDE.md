@@ -16,12 +16,12 @@ Path cost is round-trips, not milliseconds: the PreToolUse hook above already re
 Full tool + CLI tables, citation/decay rules, and save discipline → `.claude/plugin_claude_mem_lite.md`
 <!-- claude-mem-lite:end -->
 
-# PhoLink
+# RemoteLine
 
-PhoLink: an independent, smaller fork of `collyn/lunaris` (called Lunaris Mini at first) (GPL-3.0-or-later). Work on `main`; nothing goes upstream, and upstream is never merged (single fixes are picked). Keep credits. One install, viewed from a browser on LAN/VPN at `https://<ip>:6868`; the design is in `docs/superpowers/specs`.
+RemoteLine: an independent, smaller fork of `collyn/lunaris` (called Lunaris Mini at first) (GPL-3.0-or-later). Work on `main`; nothing goes upstream, and upstream is never merged (single fixes are picked). Keep credits. One install, viewed from a browser on LAN/VPN at `https://<ip>:6868`; the design is in `docs/superpowers/specs`.
 
-- **Every code change goes through CodeGraph.** Load the `pholink-change-workflow` skill before the first edit. A hook refuses edits and commits of code CodeGraph has not shown in this session; run the command it prints. Turning it off is the user's decision.
-- Skills: `pholink-architecture` (where things are), `pholink-release-security` (read before touching who gets in, local channels, packages), `pholink-build-test` (isolation: never against the real screen), `pholink-clients` (the page), `pholink-media`, `pholink-platforms`, `pholink-known-issues`, `pholink-upstream-sync`, `pholink-regression` (before and after a change: `check.sh` runs every test that can run here; a fix must not break another feature).
+- **Every code change goes through CodeGraph.** Load the `remoteline-change-workflow` skill before the first edit. A hook refuses edits and commits of code CodeGraph has not shown in this session; run the command it prints. Turning it off is the user's decision.
+- Skills: `remoteline-architecture` (where things are), `remoteline-release-security` (read before touching who gets in, local channels, packages), `remoteline-build-test` (isolation: never against the real screen), `remoteline-clients` (the page), `remoteline-media`, `remoteline-platforms`, `remoteline-known-issues`, `remoteline-upstream-sync`, `remoteline-regression` (before and after a change: `check.sh` runs every test that can run here; a fix must not break another feature).
 - Do not remove features until the user approves that removal.
 - Do not apply the global commit rules in this project.
 - Subagents get the same rules: name the skill in their brief.

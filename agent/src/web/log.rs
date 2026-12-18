@@ -380,7 +380,7 @@ mod tests {
     struct Dir(PathBuf);
     impl Dir {
         fn new() -> Self {
-            let dir = std::env::temp_dir().join(format!("pholink-log-{}", crate::pairing::to_hex(&crate::pairing::random_bytes(6))));
+            let dir = std::env::temp_dir().join(format!("remoteline-log-{}", crate::pairing::to_hex(&crate::pairing::random_bytes(6))));
             std::fs::create_dir(&dir).unwrap();
             Self(dir)
         }

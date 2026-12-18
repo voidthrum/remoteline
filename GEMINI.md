@@ -1,29 +1,29 @@
-# PhoLink
+# RemoteLine
 
-PhoLink is an independent, smaller fork of `collyn/lunaris` (called Lunaris Mini at first), licensed under `GPL-3.0-or-later` (workspace v0.9.8). Work on `main`; nothing goes upstream, and upstream is never merged (only single fixes are cherry-picked or ported). Keep credits, `LICENSE`, and notices. One install, viewed from a browser on LAN/VPN at `https://<ip>:6868` (or via the GitHub Pages client over WebTransport UDP 6868). Design specs live in `docs/superpowers/specs/`.
+RemoteLine is an independent, smaller fork of `collyn/lunaris` (called Lunaris Mini at first), licensed under `GPL-3.0-or-later` (workspace v0.9.8). Work on `main`; nothing goes upstream, and upstream is never merged (only single fixes are cherry-picked or ported). Keep credits, `LICENSE`, and notices. One install, viewed from a browser on LAN/VPN at `https://<ip>:6868` (or via the GitHub Pages client over WebTransport UDP 6868). Design specs live in `docs/superpowers/specs/`.
 
 ## Core workflow rules
 
-- **Every code change starts with CodeGraph.** Load the `pholink-change-workflow` skill before the first edit. Antigravity does not run Claude's `.claude/hooks/codegraph_gate.py` hook automatically, so enforce the workflow directly: explore symbols via the `codegraph_explore` MCP tool (or `codegraph` CLI), inspect blast radius before editing, and sync/index CodeGraph after changes (`codegraph sync -q . && codegraph affected <changed files>`, plus `codegraph index` when finishing).
+- **Every code change starts with CodeGraph.** Load the `remoteline-change-workflow` skill before the first edit. Antigravity does not run Claude's `.claude/hooks/codegraph_gate.py` hook automatically, so enforce the workflow directly: explore symbols via the `codegraph_explore` MCP tool (or `codegraph` CLI), inspect blast radius before editing, and sync/index CodeGraph after changes (`codegraph sync -q . && codegraph affected <changed files>`, plus `codegraph index` when finishing).
 - **Do not remove features** until the user explicitly approves that removal.
 - **Do not apply global commit rules** in this project.
 - **Human-facing text** (`README.md`, `docs/`, release notes, the browser page in `agent/src/web/page/`, and the approval window in `approval-helper/`): run it through the `humanizer` skill (`~/.gemini/config/skills/humanizer/SKILL.md`), and state only what was actually tested and verified.
-- **Subagents inherit these rules**: explicitly name the relevant `pholink-*` skill(s) in every subagent's prompt/brief.
+- **Subagents inherit these rules**: explicitly name the relevant `remoteline-*` skill(s) in every subagent's prompt/brief.
 
 ## Project skills (`.agents/skills/`)
 
 Load the relevant skill before working in its area:
 
-- `pholink-change-workflow` — **Load before any code edit.** CodeGraph-first workflow, blast radius checks, and verification steps.
-- `pholink-architecture` — Where modules live across `agent`, `agent/src/web`, `agent/src/web/page`, `common`, `approval-channel`, `approval-helper`, `updater`, and cross-file constraints.
-- `pholink-release-security` — **Read before touching** `agent/src/web/`, `approval*`, `tls.rs`, control commands, updater, signing keys, firewall rules, packages, or releases.
-- `pholink-build-test` — Environment variables, build/test commands, isolation rules (never test against the real screen or `/dev/uinput`), and missing libraries.
-- `pholink-clients` — Browser page ES modules (`agent/src/web/page/`), WebRTC data channels, binary input packets, phone/touch UI, and README screenshot regeneration.
-- `pholink-media` — Screen capture, encoders (`media/` / `lunaris-media`), frame pacing, audio, cursor, input injection, and symptom triage.
-- `pholink-platforms` — Linux desktop/system/capture systemd units, Windows service, config files, `.deb`, NSIS installer, and release workflow.
-- `pholink-known-issues` — Known and suspected bugs across Linux, Windows, media, and browser clients.
-- `pholink-regression` — **Load before and after any change.** `check.sh` runs every test that can run here, plus checks of what no compiler crosses; a feature map says what guards what.
-- `pholink-upstream-sync` — Rules for picking single fixes from `collyn/lunaris` and respecting the GPL vs. AGPL boundary.
+- `remoteline-change-workflow` — **Load before any code edit.** CodeGraph-first workflow, blast radius checks, and verification steps.
+- `remoteline-architecture` — Where modules live across `agent`, `agent/src/web`, `agent/src/web/page`, `common`, `approval-channel`, `approval-helper`, `updater`, and cross-file constraints.
+- `remoteline-release-security` — **Read before touching** `agent/src/web/`, `approval*`, `tls.rs`, control commands, updater, signing keys, firewall rules, packages, or releases.
+- `remoteline-build-test` — Environment variables, build/test commands, isolation rules (never test against the real screen or `/dev/uinput`), and missing libraries.
+- `remoteline-clients` — Browser page ES modules (`agent/src/web/page/`), WebRTC data channels, binary input packets, phone/touch UI, and README screenshot regeneration.
+- `remoteline-media` — Screen capture, encoders (`media/` / `lunaris-media`), frame pacing, audio, cursor, input injection, and symptom triage.
+- `remoteline-platforms` — Linux desktop/system/capture systemd units, Windows service, config files, `.deb`, NSIS installer, and release workflow.
+- `remoteline-known-issues` — Known and suspected bugs across Linux, Windows, media, and browser clients.
+- `remoteline-regression` — **Load before and after any change.** `check.sh` runs every test that can run here, plus checks of what no compiler crosses; a feature map says what guards what.
+- `remoteline-upstream-sync` — Rules for picking single fixes from `collyn/lunaris` and respecting the GPL vs. AGPL boundary.
 
 ## Persistent memory (`claude-mem-lite` MCP)
 

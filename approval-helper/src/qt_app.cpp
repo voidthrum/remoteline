@@ -31,7 +31,7 @@ void lunaris_helper_disconnect();
 namespace {
 // QApplication keeps references to argc/argv for its whole lifetime.
 int g_argc = 1;
-char g_arg0[] = "pholink-helper";
+char g_arg0[] = "remoteline-helper";
 char *g_argv[] = {g_arg0, nullptr};
 QApplication *g_app = nullptr;
 QSystemTrayIcon *g_tray = nullptr;
@@ -70,9 +70,9 @@ void create_widgets_application() {
         g_app = new QApplication(g_argc, g_argv);
         // Only a tray and a window that hides: keep running.
         QApplication::setQuitOnLastWindowClosed(false);
-        // For the task bar; on Wayland it looks for pholink.desktop.
+        // For the task bar; on Wayland it looks for remoteline.desktop.
         QApplication::setWindowIcon(QIcon(QStringLiteral(":/icons/icon.png")));
-        QGuiApplication::setDesktopFileName(QStringLiteral("pholink"));
+        QGuiApplication::setDesktopFileName(QStringLiteral("remoteline"));
     }
 }
 
@@ -96,7 +96,7 @@ void create_tray() {
     // A QMenu and QSystemTrayIcon of Qt Widgets: the Qt.labs.platform menu
     // showed nothing on right-click (Windows, and Linux trays).
     auto *menu = new QMenu();
-    QAction *open = menu->addAction(text("Open PhoLink", "Mở PhoLink"));
+    QAction *open = menu->addAction(text("Open RemoteLine", "Mở RemoteLine"));
     QAction *cut = menu->addAction(text("Disconnect whoever is in control", "Ngắt người đang điều khiển"));
     QAction *restart = menu->addAction(text("Restart", "Khởi động lại"));
     menu->addSeparator();
@@ -112,7 +112,7 @@ void create_tray() {
     QObject::connect(quit, &QAction::triggered, [] { QApplication::quit(); });
 
     g_tray = new QSystemTrayIcon(QIcon(QStringLiteral(":/icons/icon.png")));
-    g_tray->setToolTip(QStringLiteral("PhoLink"));
+    g_tray->setToolTip(QStringLiteral("RemoteLine"));
     g_tray->setContextMenu(menu);
     QObject::connect(g_tray, &QSystemTrayIcon::activated, [](QSystemTrayIcon::ActivationReason reason) {
         if (reason == QSystemTrayIcon::Trigger)
@@ -137,15 +137,15 @@ void create_tray() {
         unsigned char whose[256];
         const bool terminal = lunaris_helper_connected() && lunaris_helper_terminal(whose, sizeof whose);
         // (Not only after a blink: the first one may have gone already.)
-        if (!controlled && !terminal && !on && g_tray->toolTip() == QLatin1String("PhoLink"))
+        if (!controlled && !terminal && !on && g_tray->toolTip() == QLatin1String("RemoteLine"))
             return;
         on = (controlled || terminal) && !on;
         g_tray->setIcon(on ? still : calm);
-        QString tip = controlled ? text("PhoLink: controlled by ", "PhoLink: đang bị điều khiển bởi ") + QString::fromUtf8(reinterpret_cast<const char *>(who))
-                                       : QStringLiteral("PhoLink");
+        QString tip = controlled ? text("RemoteLine: controlled by ", "RemoteLine: đang bị điều khiển bởi ") + QString::fromUtf8(reinterpret_cast<const char *>(who))
+                                       : QStringLiteral("RemoteLine");
         if (terminal) {
             const QString open = text("A terminal is open: ", "Đang có terminal mở: ") + QString::fromUtf8(reinterpret_cast<const char *>(whose));
-            tip = controlled ? tip + QLatin1Char('\n') + open : QStringLiteral("PhoLink: ") + open;
+            tip = controlled ? tip + QLatin1Char('\n') + open : QStringLiteral("RemoteLine: ") + open;
         }
         if (g_tray->toolTip() != tip)
             g_tray->setToolTip(tip);

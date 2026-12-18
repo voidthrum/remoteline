@@ -49,18 +49,18 @@ use crate::pairing::AgentConfig;
 
 #[derive(Parser, Debug)]
 #[command(
-    name = "pholink",
+    name = "remoteline",
     author,
     version,
-    about = "PhoLink: control this computer from a browser on the same LAN or VPN",
-    long_about = "PhoLink: control this computer from a browser on the same LAN or VPN.\n\n\
-  pholink pair                      add a device (a browser)\n\
-  pholink devices                   the devices that may connect\n\
-  pholink status                    addresses and settings\n\
-  pholink set KEY VALUE             change a setting (then restart)\n\
-  pholink --cli                     run it (what the services run)\n\n\
---system uses the system service's config (Linux: /var/lib/pholink, \
-Windows: %ProgramData%\\PhoLink); run it as root / administrator."
+    about = "RemoteLine: control this computer from a browser on the same LAN or VPN",
+    long_about = "RemoteLine: control this computer from a browser on the same LAN or VPN.\n\n\
+  remoteline pair                      add a device (a browser)\n\
+  remoteline devices                   the devices that may connect\n\
+  remoteline status                    addresses and settings\n\
+  remoteline set KEY VALUE             change a setting (then restart)\n\
+  remoteline --cli                     run it (what the services run)\n\n\
+--system uses the system service's config (Linux: /var/lib/remoteline, \
+Windows: %ProgramData%\\RemoteLine); run it as root / administrator."
 )]
 struct Args {
     #[command(subcommand)]
@@ -70,8 +70,8 @@ struct Args {
     #[arg(long)]
     cli: bool,
 
-    /// Config file (default: ~/.config/pholink/agent_config.json,
-    /// %APPDATA%\pholink\agent_config.json, or ./agent_config.json
+    /// Config file (default: ~/.config/remoteline/agent_config.json,
+    /// %APPDATA%\remoteline\agent_config.json, or ./agent_config.json
     /// when it exists)
     #[arg(long, global = true, conflicts_with = "system")]
     config: Option<String>,
@@ -200,13 +200,13 @@ pub fn system_config_path() -> Option<std::path::PathBuf> {
     }
 }
 
-/// Linux: the data folder of `pholink-system.service` (its
-/// StateDirectory), owned by the `pholink` user.
+/// Linux: the data folder of `remoteline-system.service` (its
+/// StateDirectory), owned by the `remoteline` user.
 #[cfg(target_os = "linux")]
-pub const SYSTEM_DATA_DIR: &str = "/var/lib/pholink";
+pub const SYSTEM_DATA_DIR: &str = "/var/lib/remoteline";
 
 /// Runs the agent with command-line arguments (the first one is the program
-/// name): the `pholink` program.
+/// name): the `remoteline` program.
 pub fn run<I, T>(args: I) -> std::process::ExitCode
 where
     I: IntoIterator<Item = T>,
@@ -333,7 +333,7 @@ async fn main_async(args: Args) -> Result<(), Box<dyn std::error::Error + Send +
     if let Some(port) = args.port {
         config.port = port;
     }
-    println!("PhoLink: open one of these in a browser (`pholink pair` adds one):");
+    println!("RemoteLine: open one of these in a browser (`remoteline pair` adds one):");
     for addr in web::net::local_addresses().await {
         println!("    https://{}:{}", addr, config.port);
     }
@@ -350,7 +350,7 @@ async fn main_async(args: Args) -> Result<(), Box<dyn std::error::Error + Send +
         go_on: web::terminal::go_on,
     });
 
-    // For `pholink status`.
+    // For `remoteline status`.
     let _status = status::RunState::start(&config_path);
 
     run_agent(config).await

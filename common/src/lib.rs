@@ -96,7 +96,7 @@ pub enum SignalingMessage {
     /// What became of a browser's line: "shown", "unattended" or "refused".
     ChatSent { target_id: String, id: String, status: String },
     /// The terminal, both ways; `data` is base64, `n` counts bytes
-    /// (docs/superpowers/specs/2026-11-30-pholink-terminal-design.md).
+    /// (docs/superpowers/specs/2026-11-30-remoteline-terminal-design.md).
     Terminal {
         target_id: String,
         action: String,

@@ -28,7 +28,7 @@ if (window.top !== window) {
 
 let viewer = null;
 let way = DIRECT ? null : new Served();
-/** Who this browser is to the computer at hand: {id, cert, key}; on PhoLink's
+/** Who this browser is to the computer at hand: {id, cert, key}; on RemoteLine's
  *  page also {name, addresses, port, hashes}. */
 let me = null;
 /** Raised by everything the person starts: what still runs of before, stops.
@@ -159,7 +159,7 @@ const byPasskey = async (w, who, mine) => {
 };
 
 const WRONG = () => t('Sai mật khẩu, hoặc đã thử quá nhiều lần. Nếu chắc là đúng thì đợi ít phút, hoặc đổi mật khẩu ở máy kia.');
-const REMOVED = () => t('Máy kia đã xóa thiết bị này. Ở máy đó, mở PhoLink, bấm “Cho máy khác điều khiển” để thêm lại.');
+const REMOVED = () => t('Máy kia đã xóa thiết bị này. Ở máy đó, mở RemoteLine, bấm “Cho máy khác điều khiển” để thêm lại.');
 const removed = async (who, mine) => {
   await forget(who);
   still(mine);
@@ -176,7 +176,7 @@ const unreachable = async () => {
   // (It has WebTransport, and refuses these connections.)
   if (/Firefox\//.test(navigator.userAgent)) return NO_LINKS();
   if (tailscaleOnly(me?.addresses)) return t('Không tìm thấy {0}. Máy đó chỉ có địa chỉ Tailscale. Mở Tailscale trên thiết bị này và trên máy đó, đăng nhập cùng một tài khoản, rồi thử lại.', me.name);
-  return t('Không tìm thấy {0}. Kiểm tra máy đó đang bật, PhoLink đang chạy, và hai máy chung mạng Wi-Fi hoặc VPN. Nếu máy đó đã đổi địa chỉ, bấm “Copy link địa chỉ mới” ở đó.', me?.name ?? '');
+  return t('Không tìm thấy {0}. Kiểm tra máy đó đang bật, RemoteLine đang chạy, và hai máy chung mạng Wi-Fi hoặc VPN. Nếu máy đó đã đổi địa chỉ, bấm “Copy link địa chỉ mới” ở đó.', me?.name ?? '');
 };
 
 /** Runs what the person asked for; says what went wrong. */
@@ -489,7 +489,7 @@ const OUT = 'lm_out';
 const out = (text) => { try { if (text === undefined) return localStorage.getItem(OUT); if (text) localStorage.setItem(OUT, text); else localStorage.removeItem(OUT); } catch { /* private window */ } return null; };
 /** Computers being signed out of: what stops that. */
 const leaving = new Map();
-const NOT_OUT = () => t('Máy kia chưa nhận được lệnh đăng xuất. Để chắc chắn, đổi mật khẩu PhoLink ở máy đó.');
+const NOT_OUT = () => t('Máy kia chưa nhận được lệnh đăng xuất. Để chắc chắn, đổi mật khẩu RemoteLine ở máy đó.');
 
 /** Signs out, tried for `time` at most, whatever the person does here
  *  meanwhile: over a way of its own, which nobody closes. Whether it got there. */

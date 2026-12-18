@@ -454,7 +454,7 @@ pub struct Web {
     pub addresses: Mutex<Vec<String>>,
     /// Clipboard sharing is on here (the page then offers its own).
     pub clipboard: std::sync::atomic::AtomicBool,
-    /// Of the way in for PhoLink's page (direct.rs), and the UDP port it has
+    /// Of the way in for RemoteLine's page (direct.rs), and the UDP port it has
     /// (0: none).
     pub certs: Option<Arc<super::direct::Certs>>,
     pub direct_port: std::sync::atomic::AtomicU16,
@@ -1101,7 +1101,7 @@ impl Drop for Gone {
 }
 
 /// A signed-in page's connection: the WebSocket of the page served here, or
-/// the stream of PhoLink's own (direct.rs).
+/// the stream of RemoteLine's own (direct.rs).
 pub(super) enum Outgoing {
     Page(futures_util::stream::SplitSink<WebSocket, Message>),
     Direct(quinn::SendStream),
@@ -2629,7 +2629,7 @@ mod tests {
         /// A device in control that may send files, and somebody to ask.
         async fn with(allowed: bool) -> Run {
             crate::approval::detach();
-            let home = std::env::temp_dir().join(format!("pholink-home-{}", uuid::Uuid::new_v4().simple()));
+            let home = std::env::temp_dir().join(format!("remoteline-home-{}", uuid::Uuid::new_v4().simple()));
             std::fs::create_dir(&home).unwrap();
             let config = home.join(".config");
             std::fs::create_dir(&config).unwrap();
@@ -2651,12 +2651,12 @@ mod tests {
 
         impl Run {
             fn list(&self) -> Vec<String> {
-                let mut all: Vec<String> = std::fs::read_dir(self.home.join("Downloads/PhoLink")).map(|d| d.map(|e| e.unwrap().file_name().into_string().unwrap()).collect()).unwrap_or_default();
+                let mut all: Vec<String> = std::fs::read_dir(self.home.join("Downloads/RemoteLine")).map(|d| d.map(|e| e.unwrap().file_name().into_string().unwrap()).collect()).unwrap_or_default();
                 all.sort();
                 all
             }
             fn read(&self, name: &str) -> Vec<u8> {
-                std::fs::read(self.home.join("Downloads/PhoLink").join(name)).unwrap()
+                std::fs::read(self.home.join("Downloads/RemoteLine").join(name)).unwrap()
             }
             async fn question(&self) -> crate::approval::Question {
                 for _ in 0..200 {
@@ -3115,7 +3115,7 @@ mod tests {
     /// Who was in control, and for how long: however it ended.
     #[tokio::test]
     async fn control_is_in_the_log_until_it_ends() {
-        let dir = std::env::temp_dir().join(format!("pholink-control-{}", crate::pairing::to_hex(&crate::pairing::random_bytes(6))));
+        let dir = std::env::temp_dir().join(format!("remoteline-control-{}", crate::pairing::to_hex(&crate::pairing::random_bytes(6))));
         std::fs::create_dir(&dir).unwrap();
         let log = super::super::log::Log::open(Some(&dir));
         let whats = || {
@@ -3938,7 +3938,7 @@ mod tests {
             use std::os::unix::fs::PermissionsExt;
             let Ok(dir) = std::env::var("TERMINAL_TEST_INNER") else {
                 for patient in ["1", ""] {
-                    let dir = std::env::temp_dir().join(format!("pholink-up-{}", std::process::id()));
+                    let dir = std::env::temp_dir().join(format!("remoteline-up-{}", std::process::id()));
                     std::fs::create_dir_all(&dir).unwrap();
                     std::fs::copy(std::env::current_exe().unwrap(), dir.join("old")).unwrap();
                     // (Busy as long as a child another test is making has it open.)

@@ -85,7 +85,7 @@ export const told = (s) => {
   const name = s.name || s.file.name;
   if (s.state === 'asking') return t('Chờ người ở máy kia nhận “{0}”…', name);
   if (s.state === 'sending') return t('Đang gửi “{0}”: {1}%', name, Math.floor(s.share * 100));
-  if (s.state === 'done') return t('Đã gửi. Ở máy kia: Downloads/PhoLink/{0}', name);
+  if (s.state === 'done') return t('Đã gửi. Ở máy kia: Downloads/RemoteLine/{0}', name);
   const words = {
     big: () => t('File lớn quá. Gửi được tối đa 50 MB mỗi file.'),
     off: () => t('Máy kia chưa cho thiết bị này gửi file.'),
@@ -94,7 +94,7 @@ export const told = (s) => {
     unattended: () => t('Không ai ở máy kia trả lời.'),
     many: () => t('Máy kia đã nhận đủ 20 file trong một giờ. Thử lại sau.'),
     full: () => t('Ổ đĩa máy kia gần đầy.'),
-    folder: () => t('Máy kia không ghi được vào Downloads/PhoLink.'),
+    folder: () => t('Máy kia không ghi được vào Downloads/RemoteLine.'),
     name: () => t('Tên file này không dùng được.'),
     unreadable: () => t('Không đọc được file này.'),
     cancelled: () => t('Đã hủy gửi file.'),

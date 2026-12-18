@@ -1,4 +1,4 @@
-//! Checks GitHub Releases for a newer PhoLink version and downloads the
+//! Checks GitHub Releases for a newer RemoteLine version and downloads the
 //! platform installer/package into Downloads after verifying SHA-256 (and
 //! Ed25519 signature when a release signing key is configured). Nothing is
 //! executed automatically without user action.
@@ -14,8 +14,8 @@ use tokio::sync::mpsc;
 use tracing::{debug, info};
 
 const API_HOST: &str = "api.github.com";
-const API_PATH: &str = "/repos/VoidThrum/pholink/releases/latest";
-const REPO_URL_PREFIX: &str = "https://github.com/VoidThrum/pholink/";
+const API_PATH: &str = "/repos/VoidThrum/remoteline/releases/latest";
+const REPO_URL_PREFIX: &str = "https://github.com/VoidThrum/remoteline/";
 const ALLOWED_DOWNLOAD_HOSTS: &[&str] = &[
     "github.com",
     "objects.githubusercontent.com",
@@ -78,7 +78,7 @@ pub fn start_background() {
     if TRIGGER.set(tx).is_err() {
         return;
     }
-    let auto_disabled = std::env::var_os("PHOLINK_NO_UPDATE_CHECK").is_some();
+    let auto_disabled = std::env::var_os("REMOTELINE_NO_UPDATE_CHECK").is_some();
     tokio::spawn(async move {
         if !auto_disabled {
             tokio::select! {
@@ -237,12 +237,12 @@ fn pick_platform_asset<'a>(
             release
                 .assets
                 .iter()
-                .find(|a| a.name.starts_with("pholink_") && a.name.ends_with(&suffix))
+                .find(|a| a.name.starts_with("remoteline_") && a.name.ends_with(&suffix))
         }
         "windows" => release
             .assets
             .iter()
-            .find(|a| a.name.starts_with("pholink_") && a.name.ends_with("_setup.exe")),
+            .find(|a| a.name.starts_with("remoteline_") && a.name.ends_with("_setup.exe")),
         _ => None,
     }
 }
@@ -307,7 +307,7 @@ async fn run_check() {
     match result {
         Ok(Ok(HttpReply::Body(bytes))) => match apply_response(&bytes, current_version()) {
             Ok(Some(rel)) => {
-                info!("Update available: PhoLink v{}", rel.version);
+                info!("Update available: RemoteLine v{}", rel.version);
                 let asset = pick_platform_asset(&rel, std::env::consts::OS, std::env::consts::ARCH).cloned();
                 let sums_url = rel.asset(updater::verify::SUMS_NAME).map(|a| a.url.clone()).unwrap_or_default();
                 let sig_url = rel.asset(updater::verify::SIG_NAME).map(|a| a.url.clone()).unwrap_or_default();
@@ -323,7 +323,7 @@ async fn run_check() {
                 s.error.clear();
             }
             Ok(None) => {
-                debug!("PhoLink v{} is up to date", current_version());
+                debug!("RemoteLine v{} is up to date", current_version());
                 s.available = false;
                 s.version.clear();
                 s.notes.clear();
@@ -642,17 +642,17 @@ mod tests {
 
     const NEWER: &str = r#"{
         "tag_name": "v9.9.9",
-        "html_url": "https://github.com/VoidThrum/pholink/releases/tag/v9.9.9",
+        "html_url": "https://github.com/VoidThrum/remoteline/releases/tag/v9.9.9",
         "draft": false,
         "prerelease": false,
         "body": "Faster startup\r\n- Fix crash",
         "assets": [
-            {"name": "pholink_9.9.9_amd64.deb", "size": 1234,
-             "browser_download_url": "https://github.com/VoidThrum/pholink/releases/download/v9.9.9/pholink_9.9.9_amd64.deb"},
-            {"name": "pholink_9.9.9_windows_x64_setup.exe", "size": 5678,
-             "browser_download_url": "https://github.com/VoidThrum/pholink/releases/download/v9.9.9/pholink_9.9.9_windows_x64_setup.exe"},
+            {"name": "remoteline_9.9.9_amd64.deb", "size": 1234,
+             "browser_download_url": "https://github.com/VoidThrum/remoteline/releases/download/v9.9.9/remoteline_9.9.9_amd64.deb"},
+            {"name": "remoteline_9.9.9_windows_x64_setup.exe", "size": 5678,
+             "browser_download_url": "https://github.com/VoidThrum/remoteline/releases/download/v9.9.9/remoteline_9.9.9_windows_x64_setup.exe"},
             {"name": "SHA256SUMS", "size": 99,
-             "browser_download_url": "https://github.com/VoidThrum/pholink/releases/download/v9.9.9/SHA256SUMS"}
+             "browser_download_url": "https://github.com/VoidThrum/remoteline/releases/download/v9.9.9/SHA256SUMS"}
         ]
     }"#;
 
@@ -661,9 +661,9 @@ mod tests {
         let rel = apply_response(NEWER.as_bytes(), "0.9.8").unwrap().expect("should detect update");
         assert_eq!(rel.version, "9.9.9");
         assert_eq!(rel.notes, "Faster startup\n- Fix crash");
-        assert_eq!(safe_release_url(&rel.page_url), "https://github.com/VoidThrum/pholink/releases/tag/v9.9.9");
-        assert_eq!(pick_platform_asset(&rel, "linux", "x86_64").unwrap().name, "pholink_9.9.9_amd64.deb");
-        assert_eq!(pick_platform_asset(&rel, "windows", "x86_64").unwrap().name, "pholink_9.9.9_windows_x64_setup.exe");
+        assert_eq!(safe_release_url(&rel.page_url), "https://github.com/VoidThrum/remoteline/releases/tag/v9.9.9");
+        assert_eq!(pick_platform_asset(&rel, "linux", "x86_64").unwrap().name, "remoteline_9.9.9_amd64.deb");
+        assert_eq!(pick_platform_asset(&rel, "windows", "x86_64").unwrap().name, "remoteline_9.9.9_windows_x64_setup.exe");
         assert!(pick_platform_asset(&rel, "macos", "aarch64").is_none());
     }
 
@@ -678,7 +678,7 @@ mod tests {
     #[test]
     fn rejects_invalid_json_and_untrusted_hosts() {
         assert_eq!(apply_response(b"not json", "0.9.8"), Err("invalid"));
-        assert_eq!(safe_release_url("https://evil.example/pholink"), updater::RELEASES_PAGE);
+        assert_eq!(safe_release_url("https://evil.example/remoteline"), updater::RELEASES_PAGE);
         assert!(is_allowed_download_host("github.com"));
         assert!(is_allowed_download_host("objects.githubusercontent.com"));
         assert!(is_allowed_download_host("release-assets.githubusercontent.com"));
@@ -689,9 +689,9 @@ mod tests {
 
     #[test]
     fn install_rechecks_file_hash_before_running() {
-        let dir = std::env::temp_dir().join(format!("pholink-upd-test-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("remoteline-upd-test-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
-        let file = dir.join("pholink_9.9.9_amd64.deb");
+        let file = dir.join("remoteline_9.9.9_amd64.deb");
         std::fs::write(&file, b"signed package bytes").unwrap();
         let good = updater::verify::sha256(b"signed package bytes");
         assert!(verify_file_before_install(&file, &good).is_ok());

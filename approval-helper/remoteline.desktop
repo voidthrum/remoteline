@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=RemoteLine
+Comment=Control this computer from a browser on the same network
+Comment[vi]=Điều khiển máy này từ trình duyệt cùng mạng
+Exec=/usr/lib/remoteline/start-session --show
+Icon=remoteline
+Terminal=false
+StartupWMClass=remoteline-helper
+Categories=Network;RemoteAccess;

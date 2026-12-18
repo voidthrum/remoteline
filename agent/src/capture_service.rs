@@ -2,8 +2,8 @@
 //! the screen's framebuffers to the agent in the user's session, so Wayland
 //! sessions need no portal prompt (lunaris-media `capture::drm_service`).
 //!
-//! Started by systemd (`pholink-capture.service`, see
-//! scripts/linux-host/pholink-capture.service); it never encodes and never
+//! Started by systemd (`remoteline-capture.service`, see
+//! scripts/linux-host/remoteline-capture.service); it never encodes and never
 //! opens a network socket. Security model: docs/linux-capture-service.md.
 
 use clap::Parser;
@@ -12,11 +12,11 @@ use std::path::PathBuf;
 
 /// Where the capture service listens. Not lunaris-media's default, which is
 /// the original Lunaris's service.
-pub const SOCKET_PATH: &str = "/run/pholink/capture.sock";
+pub const SOCKET_PATH: &str = "/run/remoteline/capture.sock";
 
 /// Options of the capture service (separate from the agent's own options).
 #[derive(Parser, Debug)]
-#[command(name = "pholink --capture-service")]
+#[command(name = "remoteline --capture-service")]
 struct CaptureServiceArgs {
     /// Run the capture service.
     #[arg(long)]
@@ -107,25 +107,25 @@ mod tests {
     #[test]
     fn allowing_an_appimage_is_said_to_be_weak() {
         assert!(super::appimage_warning(&[]).is_none());
-        let w = super::appimage_warning(&[super::PathBuf::from("/opt/pholink/x.AppImage")]).unwrap();
-        assert!(w.contains("/opt/pholink/x.AppImage") && w.contains("APPIMAGE"));
+        let w = super::appimage_warning(&[super::PathBuf::from("/opt/remoteline/x.AppImage")]).unwrap();
+        assert!(w.contains("/opt/remoteline/x.AppImage") && w.contains("APPIMAGE"));
     }
 
     use super::*;
 
     #[test]
     fn only_the_flag_selects_the_service() {
-        let plain: Vec<OsString> = ["pholink", "--cli"].iter().map(OsString::from).collect();
+        let plain: Vec<OsString> = ["remoteline", "--cli"].iter().map(OsString::from).collect();
         assert!(dispatch(&plain).is_none());
         let parsed = CaptureServiceArgs::try_parse_from([
-            "pholink",
+            "remoteline",
             "--capture-service",
             "--socket",
             "/run/x.sock",
             "--allow-exe",
             "/usr/bin/lunaris-client",
             "--allow-appimage",
-            "/opt/pholink/pholink.AppImage",
+            "/opt/remoteline/remoteline.AppImage",
         ])
         .unwrap();
         assert!(parsed.capture_service);
@@ -133,7 +133,7 @@ mod tests {
         assert_eq!(parsed.allow_exe, [PathBuf::from("/usr/bin/lunaris-client")]);
         assert_eq!(parsed.allow_appimage.len(), 1);
         let defaults = CaptureServiceArgs::try_parse_from(["x", "--capture-service"]).unwrap();
-        assert_eq!(defaults.socket, PathBuf::from("/run/pholink/capture.sock"));
+        assert_eq!(defaults.socket, PathBuf::from("/run/remoteline/capture.sock"));
         // The agent's own options are not accepted here.
         assert!(CaptureServiceArgs::try_parse_from(["x", "--capture-service", "--cli"]).is_err());
     }

@@ -1,5 +1,5 @@
 // The ways to a computer: the page it serves itself (requests and a
-// WebSocket, to where this page came from), and PhoLink's page on GitHub
+// WebSocket, to where this page came from), and RemoteLine's page on GitHub
 // (WebTransport, to a computer whose certificate the link named).
 
 export const DIRECT = location.origin === 'https://voidthrum.github.io';
@@ -193,7 +193,7 @@ export class Direct {
   pairLink(secret, name, key, version) { return this.ask(version === 2 ? 'pair_begin' : 'pair', { secret, name, public_key: key }); }
   reveal(request, nonce) { return this.ask('pair_reveal', { request, nonce }).then((r) => r?.nonce); }
   status(request) { return this.ask('status', { request }); }
-  /** `passkey`: what this device may do there with one (an older PhoLink
+  /** `passkey`: what this device may do there with one (an older RemoteLine
    *  knows none). */
   known(device) { return this.ask('known', { device }).then((r) => { this.passkey = r?.passkey ?? ''; return r?.known !== false; }); }
   nonce() { return this.ask('nonce').then((r) => r?.nonce); }
@@ -208,7 +208,7 @@ export class Direct {
   }
 
   /** That this still is the browser the session was given to: a token taken
-   *  out of a page is worth nothing elsewhere. (An older PhoLink takes none.) */
+   *  out of a page is worth nothing elsewhere. (An older RemoteLine takes none.) */
   async proof() {
     if (!this.about?.bound) return {};
     const of = hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(this.token)));

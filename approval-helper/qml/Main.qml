@@ -3,8 +3,8 @@ import QtQuick.Controls
 import QtQuick.Layouts
 import com.lunaris.approval 1.0
 
-// pholink-helper (src/main.rs): what the person at this computer sees of
-// PhoLink. Where it is reached, which devices may connect, who is in
+// remoteline-helper (src/main.rs): what the person at this computer sees of
+// RemoteLine. Where it is reached, which devices may connect, who is in
 // control now (and Disconnect). It also asks before a second device takes
 // over (ApprovalDialog.qml). The agent does everything; this only asks it.
 ApplicationWindow {
@@ -14,7 +14,7 @@ ApplicationWindow {
     minimumWidth: 380
     minimumHeight: 420
     visible: false
-    title: "PhoLink"
+    title: "RemoteLine"
     color: Theme.bg
     flags: Qt.Window
 
@@ -46,7 +46,7 @@ ApplicationWindow {
         return parts.length > 0 ? parts.join(" · ") : t("Standard control", "Điều khiển cơ bản");
     }
     function openRelease(url) {
-        if (typeof url === "string" && url.indexOf("https://github.com/VoidThrum/pholink/") === 0) openFolder(url);
+        if (typeof url === "string" && url.indexOf("https://github.com/VoidThrum/remoteline/") === 0) openFolder(url);
     }
     function openLocalDir(dir) {
         if (typeof dir !== "string" || dir === "") return;
@@ -269,7 +269,7 @@ ApplicationWindow {
         if (error.indexOf("nothing to send") === 0) return "Tin nhắn trống hoặc dài quá.";
         if (error.indexOf("links do not work") === 0) return "Link chưa dùng được trên máy này. Dùng \"Cách khác\".";
         if (error.indexOf("somebody is in control now") === 0) return "Đang có người điều khiển: bấm Ngắt trước.";
-        if (error === "not running" || error === "not served") return "PhoLink chưa chạy trên máy này.";
+        if (error === "not running" || error === "not served") return "RemoteLine chưa chạy trên máy này.";
         return error;
     }
 
@@ -523,7 +523,7 @@ ApplicationWindow {
             RowLayout {
                 Layout.fillWidth: true
                 spacing: 8
-                Text { text: "PhoLink"; color: Theme.cream; font.pixelSize: 19; font.weight: Font.Bold; font.letterSpacing: -0.5 }
+                Text { text: "RemoteLine"; color: Theme.cream; font.pixelSize: 19; font.weight: Font.Bold; font.letterSpacing: -0.5 }
                 Text {
                     objectName: "versionLabel"
                     text: "v" + window.appVersion
@@ -565,7 +565,7 @@ ApplicationWindow {
                 Layout.fillWidth: true
                 Layout.topMargin: 2
                 wrapMode: Text.WordWrap
-                text: !window.answered ? window.t("PhoLink is not running", "PhoLink chưa chạy")
+                text: !window.answered ? window.t("RemoteLine is not running", "RemoteLine chưa chạy")
                     : window.here().length === 0 ? window.t("No LAN or VPN yet: nobody can reach this computer", "Chưa có mạng LAN hoặc VPN: chưa máy nào kết nối được")
                     : window.t("Ready. Other devices reach this computer at", "Sẵn sàng. Máy khác kết nối tới máy này qua")
                 color: "#dcebe5"; font.pixelSize: 12
@@ -675,14 +675,14 @@ ApplicationWindow {
                 visible: window.firewall
                 tint: Theme.surface2
                 Label { text: window.t("The firewall of this computer may keep other devices out.", "Tường lửa của máy này có thể chặn máy khác.") }
-                Share { Layout.preferredWidth: -1; text: window.t("Open it for PhoLink", "Mở tường lửa cho PhoLink"); onClicked: bridge.openFirewall() }
+                Share { Layout.preferredWidth: -1; text: window.t("Open it for RemoteLine", "Mở tường lửa cho RemoteLine"); onClicked: bridge.openFirewall() }
             }
 
             Card {
                 objectName: "updateCard"
                 visible: !window.managing && window.updateInfo.available === true && window.updateDismissed !== window.updateInfo.version
                 tint: Theme.surface2
-                Title { Layout.topMargin: 0; text: window.t("New version available: PhoLink v" + window.updateInfo.version, "Có bản mới: PhoLink v" + window.updateInfo.version) }
+                Title { Layout.topMargin: 0; text: window.t("New version available: RemoteLine v" + window.updateInfo.version, "Có bản mới: RemoteLine v" + window.updateInfo.version) }
                 Label { visible: !!window.updateInfo.notes && !window.updateInfo.downloading && !window.updateInfo.downloaded_path; color: Theme.textMuted; maximumLineCount: 4; elide: Text.ElideRight; text: window.updateInfo.notes || "" }
                 ColumnLayout {
                     visible: window.updateInfo.downloading === true
@@ -1027,7 +1027,7 @@ ApplicationWindow {
                             id: fileRow
                             objectName: "fileChoice"
                             visible: window.state.files_supported === true && !window.onlyLooks && !device.modelData.view
-                            Said { name: window.t("May send files", "Được gửi file vào máy này"); more: window.t("You are asked about each file here. It goes to Downloads/PhoLink, up to 50 MB.", "Mỗi file đều được hỏi ở đây. File vào Downloads/PhoLink, tối đa 50 MB.") }
+                            Said { name: window.t("May send files", "Được gửi file vào máy này"); more: window.t("You are asked about each file here. It goes to Downloads/RemoteLine, up to 50 MB.", "Mỗi file đều được hỏi ở đây. File vào Downloads/RemoteLine, tối đa 50 MB.") }
                             Toggle { objectName: "filesOn"; Accessible.name: window.t("May send files", "Được gửi file vào máy này"); checked: device.modelData.files === true; onToggled: { window.ask({ cmd: "files_allow", id: device.modelData.id, on: checked }); checked = Qt.binding(() => device.modelData.files === true) } }
                         }
                         Rule { visible: finger.visible }
@@ -1180,7 +1180,7 @@ ApplicationWindow {
                     Setting {
                         objectName: "versionRow"
                         Said {
-                            name: "PhoLink v" + window.appVersion
+                            name: "RemoteLine v" + window.appVersion
                             moreName: "updateStateText"
                             more: window.updateInfo.checking ? window.t("Checking for updates…", "Đang kiểm tra cập nhật…")
                                 : window.updateInfo.available ? window.t("New version available: v" + window.updateInfo.version, "Có bản mới: v" + window.updateInfo.version)
@@ -1227,7 +1227,7 @@ ApplicationWindow {
         Component.onCompleted: transientParent = null
         // (Over full screen programs too, where the platform has a way.)
         flags: (Qt.platform.pluginName.indexOf("wayland") === 0 ? Qt.Window : Qt.ToolTip) | Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint | Qt.WindowDoesNotAcceptFocus
-        title: "PhoLink"
+        title: "RemoteLine"
         x: Screen.virtualX + 16
         y: Screen.virtualY + 16
         width: Math.min(440, Screen.width - 32)
@@ -1254,8 +1254,8 @@ ApplicationWindow {
             spacing: 8
             RowLayout {
                 Layout.fillWidth: true
-                Label { objectName: "bannerTitle"; text: window.terminal ? window.t("PhoLink: a terminal is open on this computer", "PhoLink: đang có terminal mở trên máy này")
-                    : banner.terminal ? window.t("PhoLink: a terminal was opened on this computer", "PhoLink: vừa có terminal mở trên máy này") : window.state.controlled_by ? (window.state.watched ? window.t("PhoLink: this computer's screen is being watched", "PhoLink: màn hình máy này đang bị xem") : window.t("PhoLink: this computer is being controlled", "PhoLink: máy này đang bị điều khiển")) : !banner.came ? window.t("PhoLink: another computer was woken from this one", "PhoLink: vừa có thiết bị nhờ máy này bật máy khác") : !banner.acted ? window.t("PhoLink: this computer's screen was watched", "PhoLink: màn hình máy này vừa bị xem") : window.t("PhoLink: this computer was controlled", "PhoLink: máy này vừa bị điều khiển"); color: Theme.ink; font.pixelSize: 15; font.weight: Font.Bold }
+                Label { objectName: "bannerTitle"; text: window.terminal ? window.t("RemoteLine: a terminal is open on this computer", "RemoteLine: đang có terminal mở trên máy này")
+                    : banner.terminal ? window.t("RemoteLine: a terminal was opened on this computer", "RemoteLine: vừa có terminal mở trên máy này") : window.state.controlled_by ? (window.state.watched ? window.t("RemoteLine: this computer's screen is being watched", "RemoteLine: màn hình máy này đang bị xem") : window.t("RemoteLine: this computer is being controlled", "RemoteLine: máy này đang bị điều khiển")) : !banner.came ? window.t("RemoteLine: another computer was woken from this one", "RemoteLine: vừa có thiết bị nhờ máy này bật máy khác") : !banner.acted ? window.t("RemoteLine: this computer's screen was watched", "RemoteLine: màn hình máy này vừa bị xem") : window.t("RemoteLine: this computer was controlled", "RemoteLine: máy này vừa bị điều khiển"); color: Theme.ink; font.pixelSize: 15; font.weight: Font.Bold }
                 Button {
                     objectName: "bannerClose"
                     implicitWidth: 30; implicitHeight: 28

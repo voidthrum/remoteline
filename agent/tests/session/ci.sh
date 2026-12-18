@@ -2,7 +2,7 @@
 # The real session on a machine that is thrown away afterwards (GitHub's):
 # nothing there needs protecting, so without bwrap, and with Google Chrome.
 #
-# Usage: agent/tests/session/ci.sh <pholink>
+# Usage: agent/tests/session/ci.sh <remoteline>
 set -euo pipefail
 D="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 test -n "${CI:-}" || { echo "only on a machine nobody uses: run run.sh here" >&2; exit 1; }
@@ -17,4 +17,4 @@ stop) pkill -f remote-debugging-port=19333 || true ;;
 esac
 S
 chmod +x "$BIN/dev-chrome"
-PATH="$BIN:$PATH" PHOLINK_DISPOSABLE=1 bash "$D/run.sh" "$1"
+PATH="$BIN:$PATH" REMOTELINE_DISPOSABLE=1 bash "$D/run.sh" "$1"

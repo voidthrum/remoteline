@@ -3,11 +3,11 @@ name = "agent"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-description = "PhoLink: control this computer from a browser on the same LAN or VPN"
+description = "RemoteLine: control this computer from a browser on the same LAN or VPN"
 
 # The shipped program (Linux packages, Windows service and installer).
 [[bin]]
-name = "pholink"
+name = "remoteline"
 path = "src/main.rs"
 
 [features]
@@ -60,7 +60,7 @@ libc = "0.2"
 axum = { version = "0.8", default-features = false, features = ["http1", "json", "tokio", "ws"] }
 hyper = { version = "1", features = ["server", "http1"] }
 hyper-util = { version = "0.1", features = ["tokio", "service"] }
-# web/direct.rs: the way in for PhoLink's own page. time: its certificates' dates.
+# web/direct.rs: the way in for RemoteLine's own page. time: its certificates' dates.
 quinn = { version = "0.11", default-features = false, features = ["ring", "runtime-tokio", "rustls-ring"] }
 wtransport-proto = { version = "0.7", default-features = false }
 socket2 = "0.6"

@@ -14,7 +14,7 @@ ws.onmessage = (m) => {
   const d = JSON.parse(m.data);
   if (d.id) wait[d.id]?.(d);
   else if (d.method === 'Fetch.requestPaused') {
-    const name = new URL(d.params.request.url).pathname.replace('/pholink/', '') || 'index.html';
+    const name = new URL(d.params.request.url).pathname.replace('/remoteline/', '') || 'index.html';
     c('Fetch.fulfillRequest', { requestId: d.params.requestId, responseCode: 200, responseHeaders: [{ name: 'Content-Type', value: TYPES[name.split('.').pop()] }], body: readFileSync(`${page}/${name}`).toString('base64') });
   }
 };
@@ -52,7 +52,7 @@ const check = (what, ok, more = '') => { if (!ok) bad++; console.log(ok ? 'ok  '
 const A = '10.0.0.1'; const B = '10.0.0.2';
 const SECRET = 'cd'.repeat(16);
 const link = `#${Buffer.from(JSON.stringify({ n: 'A', p: 6868, a: [A], h: ['ab'.repeat(32)], s: SECRET })).toString('base64url')}`;
-const fresh = async (hash = '') => { await c('Page.navigate', { url: 'about:blank' }); await c('Page.navigate', { url: `${SITE}/pholink/${hash}` }); await until(`document.readyState==='complete' && ['home','wait','login','check'].some((i) => !document.getElementById(i).hidden)`); };
+const fresh = async (hash = '') => { await c('Page.navigate', { url: 'about:blank' }); await c('Page.navigate', { url: `${SITE}/remoteline/${hash}` }); await until(`document.readyState==='complete' && ['home','wait','login','check'].some((i) => !document.getElementById(i).hidden)`); };
 const remember = () => ev(`(async () => {
   const base = await new Promise((r) => { const o = indexedDB.open('pholink', 1); o.onupgradeneeded = () => o.result.createObjectStore('device'); o.onsuccess = () => r(o.result); });
   for (const [name, ip, h] of [['A', '${A}', 'ab'], ['B', '${B}', 'cd']]) {
@@ -103,7 +103,7 @@ await fresh(); await ev(`refuse.add('${A}')`);
 await click('#computers li:nth-child(1) button'); await until(`document.getElementById('message').textContent!==''`);
 check('Firefox is told the way that works there', /Other ways|Cách khác/.test(await ev(`document.getElementById('message').textContent`)), await ev(`document.getElementById('message').textContent`));
 await c('Page.addScriptToEvaluateOnNewDocument', { source: 'delete window.WebTransport;' });
-await c('Page.navigate', { url: 'about:blank' }); await c('Page.navigate', { url: `${SITE}/pholink/${link}` }); await sleep(800);
+await c('Page.navigate', { url: 'about:blank' }); await c('Page.navigate', { url: `${SITE}/remoteline/${link}` }); await sleep(800);
 check('a link that cannot be opened does not stay in the address bar', await ev('location.hash') === '');
 console.log(bad ? `${bad} FAILED` : 'all ok');
 process.exit(bad ? 1 : 0);

@@ -1,4 +1,4 @@
-//! `pholink-helper --manage` (Windows): the window for an administrator. The
+//! `remoteline-helper --manage` (Windows): the window for an administrator. The
 //! service runs as SYSTEM, so whoever sits at the screen does not manage it;
 //! the window starts itself again with Windows' own question for an
 //! administrator, and speaks to the service over the administrators' pipe.
@@ -64,12 +64,12 @@ mod tests {
         for name in names {
             std::env::set_var(name, "/tmp/elsewhere");
         }
-        std::env::set_var("PHOLINK_OTHER", "kept");
+        std::env::set_var("REMOTELINE_OTHER", "kept");
         crate::bridge::qobject::trust_only_the_program();
         for name in names {
             assert!(std::env::var_os(name).is_none(), "{name}");
         }
-        assert_eq!(std::env::var("PHOLINK_OTHER").unwrap(), "kept");
+        assert_eq!(std::env::var("REMOTELINE_OTHER").unwrap(), "kept");
         assert_eq!(std::env::var("QML_DISABLE_DISK_CACHE").unwrap(), "1");
     }
 }

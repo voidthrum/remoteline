@@ -104,7 +104,7 @@ impl ScreenCaptureKitCapture {
     fn shareable() -> Result<SCShareableContent, MediaError> {
         SCShareableContent::get().map_err(|e| {
             MediaError::PermissionDenied(format!(
-                "ScreenCaptureKit refused: allow Screen Recording for PhoLink in System Settings ({e:?})"
+                "ScreenCaptureKit refused: allow Screen Recording for RemoteLine in System Settings ({e:?})"
             ))
         })
     }

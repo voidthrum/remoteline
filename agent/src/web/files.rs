@@ -283,7 +283,7 @@ impl Files {
             #[cfg(test)]
             gate: self.gate.clone(),
         };
-        std::thread::Builder::new().name("pholink-file".into()).spawn(move || writer.run(inbound)).map_err(|_| "folder")?;
+        std::thread::Builder::new().name("remoteline-file".into()).spawn(move || writer.run(inbound)).map_err(|_| "folder")?;
         state.hour.push_back(Instant::now());
         let (conn, device, token) = (from.conn.into(), from.device.into(), from.token.into());
         state.running = Some(Running { id, conn, device, token, size: offer.size, got: 0, written, heard: Instant::now(), ending: false, jobs, tx: from.tx.clone() });

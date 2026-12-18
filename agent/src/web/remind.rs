@@ -1,7 +1,7 @@
 //! Nobody is controlled without knowing: a notice when control begins, and
 //! every 15 minutes while it lasts. Made here from what the controller writes
 //! down at each taking of control, so one of a moment is not missed. A notice
-//! waits until the window (pholink-helper) says it showed it. Where none does,
+//! waits until the window (remoteline-helper) says it showed it. Where none does,
 //! on Linux the agent shows it, so closing the tray icon does not silence it.
 
 use std::collections::{HashMap, VecDeque};
@@ -339,10 +339,10 @@ async fn send(notice: &Notice) -> bool {
     if *age >= 120 {
         text += &format!(" ({} minutes ago)", age / 60);
     }
-    let title = if *woke_other { "PhoLink: another computer was woken from this one" } else if *watches { "PhoLink: this computer's screen is being watched" } else if *woke { "PhoLink: this computer's screen was lit up" } else if *terminal { "PhoLink: a terminal of this computer is open" } else { "PhoLink: this computer is being controlled" };
+    let title = if *woke_other { "RemoteLine: another computer was woken from this one" } else if *watches { "RemoteLine: this computer's screen is being watched" } else if *woke { "RemoteLine: this computer's screen was lit up" } else if *terminal { "RemoteLine: a terminal of this computer is open" } else { "RemoteLine: this computer is being controlled" };
     // As arguments, no shell. A name has no markup in it (clean_name).
     let sent = tokio::process::Command::new("/usr/bin/notify-send")
-        .args(["--app-name=PhoLink", "--icon=pholink", "--urgency=critical", "--", title, &text])
+        .args(["--app-name=RemoteLine", "--icon=remoteline", "--urgency=critical", "--", title, &text])
         .stdin(std::process::Stdio::null())
         .stdout(std::process::Stdio::null())
         .stderr(std::process::Stdio::null())

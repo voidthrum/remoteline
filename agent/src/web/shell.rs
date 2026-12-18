@@ -341,14 +341,14 @@ mod imp {
             "WATCHDOG_PID", "WATCHDOG_USEC", "MAINPID", "FDSTORE", "MEMORY_PRESSURE_WATCH", "MEMORY_PRESSURE_WRITE",
             "CREDENTIALS_DIRECTORY", "RUNTIME_DIRECTORY", "STATE_DIRECTORY", "COLUMNS", "LINES", "OLDPWD",
         ];
-        name.starts_with(b"PHOLINK_") || name.starts_with(b"LISTEN_") || EXACT.iter().any(|e| e.as_bytes() == name)
+        name.starts_with(b"REMOTELINE_") || name.starts_with(b"LISTEN_") || EXACT.iter().any(|e| e.as_bytes() == name)
     }
 
     fn environment(setup: &Setup, shell: &std::path::Path, tag: &str) -> Vec<OsString> {
         let ours: [(&str, OsString); 8] = [
             ("TERM", "xterm-256color".into()),
             ("COLORTERM", "truecolor".into()),
-            ("PHOLINK_TERMINAL", tag.into()),
+            ("REMOTELINE_TERMINAL", tag.into()),
             ("SHELL", shell.into()),
             ("HOME", setup.home.clone().into()),
             ("PWD", setup.home.clone().into()),
@@ -955,7 +955,7 @@ mod imp {
 }
 
 /// The cgroup a shell has for itself, where this program's own may be divided
-/// (pholink.service asks for that: Delegate=). Nothing that runs in it gets out
+/// (remoteline.service asks for that: Delegate=). Nothing that runs in it gets out
 /// by forking. It has no controllers, so this program may stay where it is.
 #[cfg(target_os = "linux")]
 mod cgroup {
@@ -966,7 +966,7 @@ mod cgroup {
     use std::path::{Path, PathBuf};
 
     const ROOT: &str = "/sys/fs/cgroup";
-    const NAME: &str = "pholink-shell-";
+    const NAME: &str = "remoteline-shell-";
 
     pub struct Group {
         /// As /proc/<pid>/cgroup has it.
@@ -1279,7 +1279,7 @@ mod procs {
 
     impl Target {
         pub fn new(tag: &[u8], lead: Lead, group: Option<Group>, since: u64) -> Target {
-            let entry = [b"PHOLINK_TERMINAL=", tag].concat();
+            let entry = [b"REMOTELINE_TERMINAL=", tag].concat();
             Target { entry, lead, group, since, unit: cgroup::text("self").unwrap_or_default() }
         }
 
@@ -2331,7 +2331,7 @@ mod tests {
         }
         fn shell(&self, tag: &str) -> Arc<Shell> {
             let mut env: Vec<_> = std::env::vars_os().filter(|(k, _)| k != "ENV" && k != "PS1").collect();
-            for k in ["INVOCATION_ID", "JOURNAL_STREAM", "NOTIFY_SOCKET", "MANAGERPID", "LISTEN_FDS", "LISTEN_PID", "SYSTEMD_EXEC_PID", "PHOLINK_SECRET", "PHOLINK_TERMINAL"] {
+            for k in ["INVOCATION_ID", "JOURNAL_STREAM", "NOTIFY_SOCKET", "MANAGERPID", "LISTEN_FDS", "LISTEN_PID", "SYSTEMD_EXEC_PID", "REMOTELINE_SECRET", "REMOTELINE_TERMINAL"] {
                 env.push((k.into(), "of-the-service".into()));
             }
             env.push(("KEPT_ONE".into(), "yes".into()));
@@ -2340,7 +2340,7 @@ mod tests {
         }
         fn setup(&self, shells: Vec<PathBuf>) -> Setup {
             let state = Some(self.0.join("terminal.json"));
-            Setup { shells, home: self.0.clone(), user: "tester".into(), env: vec![], group: std::env::var_os("PHOLINK_TEST_CGROUP").is_some(), state }
+            Setup { shells, home: self.0.clone(), user: "tester".into(), env: vec![], group: std::env::var_os("REMOTELINE_TEST_CGROUP").is_some(), state }
         }
         fn forgotten(&self) {
             // (Where /proc hides some it is never known.)
@@ -2415,7 +2415,7 @@ mod tests {
     impl Bystander {
         fn new(tag: &str) -> Bystander {
             std::thread::sleep(Duration::from_millis(if tag.is_empty() { 0 } else { 30 }));
-            Bystander(Command::new("sleep").arg("60").env("PHOLINK_TERMINAL", tag).spawn().unwrap())
+            Bystander(Command::new("sleep").arg("60").env("REMOTELINE_TERMINAL", tag).spawn().unwrap())
         }
     }
     impl Drop for Bystander {
@@ -2452,7 +2452,7 @@ mod tests {
         shell.input(b"env >e; echo $0 >a; tty >t; echo do''ne\n");
         until("done", || seen.has("done"));
         let env = std::fs::read_to_string(home.0.join("e")).unwrap();
-        for line in ["TERM=xterm-256color", "COLORTERM=truecolor", "KEPT_ONE=yes", "SHELL=/bin/sh", "USER=tester", &format!("PHOLINK_TERMINAL={tag}")] {
+        for line in ["TERM=xterm-256color", "COLORTERM=truecolor", "KEPT_ONE=yes", "SHELL=/bin/sh", "USER=tester", &format!("REMOTELINE_TERMINAL={tag}")] {
             assert!(env.lines().any(|l| l == line), "{line} in {env}");
         }
         assert!(!env.contains("of-the-service"), "{env}");
@@ -2662,13 +2662,13 @@ mod tests {
         let (home, tag) = (Home::new(), fresh("t"));
         let other = Bystander::new(&format!("{tag}x"));
         let shell = home.shell(&tag);
-        // `setsid env -u PHOLINK_TERMINAL sleep 60` clears both marks and
+        // `setsid env -u REMOTELINE_TERMINAL sleep 60` clears both marks and
         // escapes: documented, and not tried here as nothing would end it.
         shell.input(
             b"sleep 61 & echo $! >a\n\
               nohup sleep 62 >/dev/null 2>&1 & echo $! >b\n\
               setsid sh -c 'echo $$ >c; exec sleep 63' &\n\
-              env -u PHOLINK_TERMINAL sleep 64 & echo $! >d\n\
+              env -u REMOTELINE_TERMINAL sleep 64 & echo $! >d\n\
               sh -c 'trap \"\" HUP TERM INT; echo $$ >e; while :; do sleep 1; done' &\n\
               setsid sh -c 'trap \"\" HUP TERM; echo $$ >f; while :; do sleep 1; done' &\n\
               sh -c 'echo $$ >g; kill -STOP $$' &\n\
@@ -2794,7 +2794,7 @@ mod tests {
     fn session(program: &str, args: &[&str], tag: &str) -> Bystander {
         use std::os::unix::process::CommandExt;
         let mut command = Command::new(program);
-        command.args(args).env("PHOLINK_TERMINAL", tag);
+        command.args(args).env("REMOTELINE_TERMINAL", tag);
         // SAFETY: setsid is async-signal-safe.
         unsafe { command.pre_exec(|| if libc::setsid() < 0 { Err(std::io::Error::last_os_error()) } else { Ok(()) }) };
         Bystander(command.spawn().unwrap())
@@ -2829,7 +2829,7 @@ mod tests {
             assert!(alive(pid), "{e:?}");
         }
         // Nor does what is in a cgroup of another name, or is not there.
-        for path in ["/", "", "/..", "/user.slice", "//", "/a/../../x", &format!("/../pholink-shell-{tag}"), "/pholink-shell-", "pholink-shell-x"] {
+        for path in ["/", "", "/..", "/user.slice", "//", "/a/../../x", &format!("/../remoteline-shell-{tag}"), "/remoteline-shell-", "remoteline-shell-x"] {
             assert!(cgroup::Group::open(path, &tag).is_none() && cgroup::Group::open(path, "").is_none(), "{path}");
         }
         assert!(alive(pid));
@@ -2921,12 +2921,12 @@ mod tests {
     fn services_are_not_of_the_terminal() {
         let another = cgroup::of_another_service;
         let app = "0::/user.slice/user-1000.slice/user@1000.service/app.slice";
-        let ours = format!("{app}/pholink.service\n");
+        let ours = format!("{app}/remoteline.service\n");
         for theirs in ["dbus.service", "app-dbus\\x2d:1.2\\x2dorg.x.slice/dbus-:1.2-org.x@0.service", "foo.service/sub/group"] {
             assert!(another(&format!("{app}/{theirs}\n"), &ours), "{theirs}");
             assert!(another(&format!("{app}/{theirs}\n"), &format!("{app}/vte.scope\n")), "{theirs}");
         }
-        for theirs in ["tmux-spawn-1.scope", "pholink.service", "pholink.service/pholink-shell-1", "run-1.scope/x"] {
+        for theirs in ["tmux-spawn-1.scope", "remoteline.service", "remoteline.service/remoteline-shell-1", "run-1.scope/x"] {
             assert!(!another(&format!("{app}/{theirs}\n"), &ours), "{theirs}");
         }
         assert!(!another("0::/\n", "0::/\n") && !another("", "") && !another("0::/a/b\n", "0::/\n") && !another("nonsense", "0::\n"));
@@ -2969,7 +2969,7 @@ mod tests {
         let tag = fresh("t");
         let script = "\"$0\" the_one_that_kills --nocapture; echo parent too";
         let me = std::env::current_exe().unwrap();
-        let out = Command::new("sh").args(["-c", script]).arg(me).env("PHOLINK_TERMINAL", &tag).env("SHELL_TEST_INNER", &tag).output().unwrap();
+        let out = Command::new("sh").args(["-c", script]).arg(me).env("REMOTELINE_TERMINAL", &tag).env("SHELL_TEST_INNER", &tag).output().unwrap();
         let text = String::from_utf8_lossy(&out.stdout).to_string();
         assert!(text.contains("still here") && text.contains("parent too"), "{text}");
     }
@@ -3008,7 +3008,7 @@ mod tests {
         }
         let tag = hex();
         let mut command = Command::new(std::env::current_exe().unwrap());
-        command.args(["one_that_hides", "--nocapture"]).env("SHELL_TEST_HIDES", "1").env("PHOLINK_TERMINAL", &tag);
+        command.args(["one_that_hides", "--nocapture"]).env("SHELL_TEST_HIDES", "1").env("REMOTELINE_TERMINAL", &tag);
         let other = Bystander(command.stdout(std::process::Stdio::null()).spawn().unwrap());
         until("hidden", || std::fs::read(format!("/proc/{}/environ", other.0.id())).is_err());
         assert!(alive(other.0.id() as i32) || !procs::shows_all());
@@ -3085,7 +3085,7 @@ mod tests {
         // (Not a child of this process: started by one that is gone.)
         let script = "cd \"$0\"; trap '' HUP; env -i /bin/sh -c 'trap \"\" HUP; echo $$ >p; while :; do /bin/sleep 0.2; done' & echo $$ >q; wait; sleep 60";
         std::thread::sleep(Duration::from_millis(30));
-        let started = Command::new("setsid").args(["-f", "sh", "-c", script]).arg(&home.0).env("PHOLINK_TERMINAL", &tag).status();
+        let started = Command::new("setsid").args(["-f", "sh", "-c", script]).arg(&home.0).env("REMOTELINE_TERMINAL", &tag).status();
         assert!(started.unwrap().success());
         let (pid, inner) = (number(&home.0.join("q")), number(&home.0.join("p")));
         sweep(&note(&home, &entry(&tag, pid, procs::started(pid).unwrap())));
@@ -3104,7 +3104,7 @@ mod tests {
             let text = String::from_utf8_lossy(&out.stdout).to_string() + &String::from_utf8_lossy(&out.stderr);
             let pids: Vec<i32> = "abc".chars().map(|f| number(&home.0.join(f.to_string()))).collect();
             let left = |i: usize| alive(pids[i]);
-            let grouped = std::env::var_os("PHOLINK_TEST_CGROUP").is_some();
+            let grouped = std::env::var_os("REMOTELINE_TEST_CGROUP").is_some();
             if how == "exec" {
                 assert!(text.contains("swept"), "{text}");
             } else {
@@ -3181,10 +3181,10 @@ mod tests {
         until("wide", || shell.screen().lines().any(|l| l.len() == 92 && l.ends_with("xyz")));
     }
 
-    // ---- With a cgroup (PHOLINK_TEST_CGROUP: where this may make one) ----
+    // ---- With a cgroup (REMOTELINE_TEST_CGROUP: where this may make one) ----
 
     fn grouped() -> bool {
-        let is = std::env::var_os("PHOLINK_TEST_CGROUP").is_some();
+        let is = std::env::var_os("REMOTELINE_TEST_CGROUP").is_some();
         if !is {
             println!("not tried: no cgroup");
         }
@@ -3223,7 +3223,7 @@ mod tests {
         let other = Bystander::new("");
         let shell = home.shell(&tag);
         let dir = shell.group().expect("a cgroup");
-        assert!(dir.is_dir() && home.noted()[0].cgroup.ends_with(&format!("/pholink-shell-{tag}")));
+        assert!(dir.is_dir() && home.noted()[0].cgroup.ends_with(&format!("/remoteline-shell-{tag}")));
         // Clears both marks, as nothing without a cgroup finds; in folders of
         // its own below; a daemon.
         shell.input(
@@ -3242,7 +3242,7 @@ mod tests {
         }
         // This process and its other children are where they were.
         for pid in [std::process::id(), other.0.id()] {
-            assert!(!std::fs::read_to_string(format!("/proc/{pid}/cgroup")).unwrap().contains("pholink-shell"));
+            assert!(!std::fs::read_to_string(format!("/proc/{pid}/cgroup")).unwrap().contains("remoteline-shell"));
         }
         shell.kill();
         let left: Vec<_> = pids.iter().filter(|p| alive(**p)).collect();

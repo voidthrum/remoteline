@@ -97,7 +97,7 @@ mod tests {
 
     #[test]
     fn another_file_that_stays_is_a_new_program() {
-        let dir = std::env::temp_dir().join(format!("pholink-renew-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("remoteline-renew-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let (path, next) = (dir.join("program"), dir.join("program.new"));
         let put = |mode: u32| {

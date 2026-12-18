@@ -1,4 +1,4 @@
-// PhoLink's page on GitHub, as it will be there (its files put in the place of
+// RemoteLine's page on GitHub, as it will be there (its files put in the place of
 // what the site serves), through a real browser; see run.sh.
 import { spawn } from 'node:child_process';
 import { readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
@@ -23,7 +23,7 @@ ws.onmessage = (m) => {
   if (d.id) wait[d.id]?.(d);
   else if (d.method === 'Fetch.requestPaused') {
     asked.push(d.params.request.url);
-    const name = new URL(d.params.request.url).pathname.replace('/pholink/', '') || 'index.html';
+    const name = new URL(d.params.request.url).pathname.replace('/remoteline/', '') || 'index.html';
     c('Fetch.fulfillRequest', { requestId: d.params.requestId, responseCode: 200, responseHeaders: [{ name: 'Content-Type', value: TYPES[name.split('.').pop()] }], body: readFileSync(`${page}/${name}`).toString('base64') });
   } else if (/exceptionThrown|Log.entryAdded|consoleAPICalled/.test(d.method)) logs.push(JSON.stringify(d.params).slice(0, 400));
 };
@@ -49,7 +49,7 @@ await c('Page.addScriptToEvaluateOnNewDocument', { source: `window.channels = {}
 const agree = () => ev(`document.getElementById('agree').click()`);
 const stored0 = () => ev(`(async()=>{const b=await new Promise(r=>{const o=indexedDB.open('pholink',1);o.onupgradeneeded=()=>o.result.createObjectStore('device');o.onsuccess=()=>r(o.result)});const n=await new Promise(r=>{const q=b.transaction('device').objectStore('device').count();q.onsuccess=()=>r(q.result)});b.close();return n})()`);
 await c('Storage.clearDataForOrigin', { origin: SITE, storageTypes: 'all' });
-await open(`${SITE}/pholink/`);
+await open(`${SITE}/remoteline/`);
 check('nothing yet: says how to begin', await until(on('empty')));
 check('what the page does is said in full, at the beginning', await until(`${on('guide')} && ${on('pitch')} && !(${on('about')})`)); await shot('home-empty');
 const { link, error } = await ctl({ cmd: 'invite' });
@@ -77,7 +77,7 @@ await ev(`document.getElementById('go').click()`);
 check('again, without a password', await until(PICTURE));
 await open(link);
 check('the link works once', await until(`document.getElementById('message').textContent!==''`), await text('message'));
-await open(`${SITE}/pholink/`);
+await open(`${SITE}/remoteline/`);
 check('the computer is in the list', await until(`document.querySelectorAll('#computers li').length===1`)); await shot('home');
 await ev(`document.querySelector('#computers button').click()`);
 check('the password is asked', await until(on('login'))); await sleep(300); await shot('login');
@@ -212,7 +212,7 @@ await ev(`document.getElementById('go').click()`); check('terminal: in again', a
 const t3 = Date.now(); await ev(`document.getElementById('terminalButton').click()`);
 check('terminal: opens', await until(`document.getElementById('termState').textContent!==''`), `${Date.now() - t3} ms, ${await text('termWhat')}`);
 await sleep(700); const evBefore = lines().length;
-await typeIn('echo "pid=$$" "tag=${#PHOLINK_TERMINAL}" "uid=$(id -u)"; printf "\\033[31mred\\033[0m tiếng Việt ─┐\\n"');
+await typeIn('echo "pid=$$" "tag=${#REMOTELINE_TERMINAL}" "uid=$(id -u)"; printf "\\033[31mred\\033[0m tiếng Việt ─┐\\n"');
 check('terminal: a shell answers', await sees(/pid=\d+ tag=32 uid=[1-9]/) && await sees(/red tiếng Việt ─┐/)); await shot('term');
 const pid = (await said2()).match(/pid=(\d+)/)?.[1];
 check('terminal: what is typed there goes nowhere else', !lines().slice(evBefore).some((l) => / Key/.test(l)));
@@ -252,7 +252,7 @@ const state = async () => (await ctl({ cmd: 'devices' })).devices.find((d) => d.
 const pressOn = async (id) => { const [x, y] = await ev(`(()=>{const e=document.getElementById('${id}');e.scrollIntoView({block:'center'});const r=e.getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]})()`); for (const type of ['mousePressed', 'mouseReleased']) await c('Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount: 1 }); };
 const submit = async (p) => { await ev(`document.getElementById('password').value=${JSON.stringify(p)};document.querySelector('#login > button').id='connectNow'`); await pressOn('connectNow'); };
 const FORM = `document.getElementById('session').hidden && ${on('login')}`;
-const choose = async () => { await open(`${SITE}/pholink/`); await until(`document.querySelectorAll('#computers li').length===1`); await ev(`document.querySelector('#computers button').id='pick'`); await pressOn('pick'); };
+const choose = async () => { await open(`${SITE}/remoteline/`); await until(`document.querySelectorAll('#computers li').length===1`); await ev(`document.querySelector('#computers button').id='pick'`); await pressOn('pick'); };
 check('passkey: not while somebody is in control', !!(await allow(true)).error && await state() === 'off');
 await choose(); await until(FORM); await sleep(300);
 check('passkey: off, and how it is turned on is said', await ev(`${on('passkeyOff')} && !(${on('rememberLine')}) && !(${on('byPasskey')})`)); await shot('passkey-off');
@@ -359,7 +359,7 @@ check('in once more', await until(PICTURE));
 // ---- A phone ----
 await c('Emulation.setDeviceMetricsOverride', { width: 412, height: 915, deviceScaleFactor: 2, mobile: true });
 await c('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
-await open(`${SITE}/pholink/`);
+await open(`${SITE}/remoteline/`);
 await until(`document.querySelectorAll('#computers li').length===1`); await ev(`document.querySelector('#computers button').click()`); await until(on('login')); await login(pw);
 check('phone: in', await until(PICTURE)); await sleep(500);
 const shown = (id) => ev(`(()=>{const e=document.getElementById('${id}');const r=e.getBoundingClientRect();return getComputedStyle(e).display!=='none'&&r.width>0&&r.height>0&&r.bottom<=innerHeight+1&&r.right<=innerWidth+1})()`);
@@ -445,10 +445,10 @@ check('and deletes neither', await stored0() === 2);
 await ev(`(async () => { const b = await new Promise((r) => { const o = indexedDB.open('pholink', 1); o.onsuccess = () => r(o.result); }); const t = b.transaction('device', 'readwrite'); t.objectStore('device').delete('0first'); await new Promise((r) => { t.oncomplete = r; }); b.close(); })()`);
 await stored(`for (const m of all) s.put({ ...m, addresses: ['10.255.255.1'] }, m.place);`);
 // Somebody else's idea of where it is: not kept, since nobody is there.
-await open(`${SITE}/pholink/#${Buffer.from(JSON.stringify({ ...decoded, a: ['10.255.255.7'] })).toString('base64url')}`);
+await open(`${SITE}/remoteline/#${Buffer.from(JSON.stringify({ ...decoded, a: ['10.255.255.7'] })).toString('base64url')}`);
 await until(`document.getElementById('message').textContent!==''`, 15);
 check('an address where it is not is not kept', await stored('') === '10.255.255.1', await stored(''));
-await open(`${SITE}/pholink/#${Buffer.from(JSON.stringify({ ...decoded, h: ['ab'.repeat(32)] })).toString('base64url')}`);
+await open(`${SITE}/remoteline/#${Buffer.from(JSON.stringify({ ...decoded, h: ['ab'.repeat(32)] })).toString('base64url')}`);
 check('a computer this browser is not paired with is said to be', await until(`document.getElementById('message').textContent!==''`), await text('message'));
 await open(address);
 check('the new address: the password is asked', await until(on('login')), await text('message'));
@@ -456,14 +456,14 @@ await login(pw);
 check('and in, with no yes at the computer', await until(PICTURE));
 check('still one device there', (await ctl({ cmd: 'devices' })).devices.length === 1);
 const again = (await ctl({ cmd: 'invite' })).link;
-await open(`${SITE}/pholink/`);
+await open(`${SITE}/remoteline/`);
 await open(again);
 await until(on('check'));
 await ctl({ cmd: 'answer', check: (await ctl({ cmd: 'pending' })).pending.check, accept: true });
 await until(on('agree')); await agree();
 check('paired again', await until(PICTURE), `${await text('message')} ${await text('state')}`);
 for (const d of (await ctl({ cmd: 'devices' })).devices.slice(0, 1)) await ctl({ cmd: 'revoke', id: d.id });
-await open(`${SITE}/pholink/`);
+await open(`${SITE}/remoteline/`);
 check('once in the list', await until(`document.querySelectorAll('#computers li').length===1`));
 await ev(`document.querySelector('#computers button').click()`); await until(on('login')); await login(pw);
 check('and in', await until(PICTURE));
@@ -473,7 +473,7 @@ check('a computer says which cards it has, and that it wakes nobody', /^[0-9a-f]
 const MAC = '02:00:00:00:00:01';
 await stored1(`(s, all) => { s.put({ ...all[0], place: 'off', name: 'Asleep', addresses: ['127.0.0.9'], port: 9, macs: ['${MAC}'], wakes: true }, 'off'); }`);
 const row = (name) => `[...document.querySelectorAll('#computers li button')].find((b) => b.textContent === '${name}')`;
-const home = async () => { await open(`${SITE}/pholink/`); await until(`document.querySelectorAll('#computers li').length === 2`); };
+const home = async () => { await open(`${SITE}/remoteline/`); await until(`document.querySelectorAll('#computers li').length === 2`); };
 await home(); await ev(`${row('Asleep')}.click()`); check('a computer that is off is said to be', await until(`document.getElementById('message').textContent !== ''`, 30));
 check('nobody is offered who does not wake others', !(await ev(`document.getElementById('wakeBy').checkVisibility()`)));
 check('turned on here', (await ctl({ cmd: 'wake_others', on: true })).ok === true && (await ctl({ cmd: 'status' })).wake_others === true);
@@ -487,7 +487,7 @@ check('and no control was taken', !(await ctl({ cmd: 'status' })).controlled_by 
 const wokeTold = (await ctl({ cmd: 'status' })).notices; check('the person there is told', wokeTold.some((n) => n.woke_other === true), JSON.stringify(wokeTold.at(-1)));
 await sleep(500); check('it is in the log', new RegExp(`"what":"woke_other".*${MAC}`).test(readFileSync(`${H}/cfg/access_use.jsonl`, 'utf8')));
 await stored1(`(s) => { s.delete('off'); }`); await ctl({ cmd: 'wake_others', on: false });
-await open(`${SITE}/pholink/`); await until(`document.querySelectorAll('#computers li').length===1`); await ev(`${row(helper)}.click()`); await until(on('login')); await login(pw); check('in again', await until(`!document.getElementById('session').hidden && ${PICTURE}`)); await sleep(500);
+await open(`${SITE}/remoteline/`); await until(`document.querySelectorAll('#computers li').length===1`); await ev(`${row(helper)}.click()`); await until(on('login')); await login(pw); check('in again', await until(`!document.getElementById('session').hidden && ${PICTURE}`)); await sleep(500);
 
 // A file is sent: asked about, and it is there afterwards. (The window is made up: its questions come over the same channel.)
 await c('DOM.enable');
@@ -504,12 +504,12 @@ check('allowed here', (await ctl({ cmd: 'files_allow', id: sender, on: true })).
 await ev(`document.getElementById('go').click()`); await until(`!document.getElementById('session').hidden && ${PICTURE}`); await sleep(500);
 check('there is a button now', !(await ev(`document.getElementById('sendFile').hidden`)));
 await pick(`${H}/báo cáo.bin`); check('nobody there to ask: not sent', await sending('/Nobody at the other computer answered/'), await text('sendingText')); await ev(`document.getElementById('sendingStop').click()`);
-const window1 = createConnection(`${H}/run/pholink/approval.sock`); const questions = []; let heard1 = ''; window1.on('error', () => {});
+const window1 = createConnection(`${H}/run/remoteline/approval.sock`); const questions = []; let heard1 = ''; window1.on('error', () => {});
 window1.on('data', (d) => { heard1 += d; const parts = heard1.split('\n'); heard1 = parts.pop(); for (const l of parts) if (l.startsWith('@lunaris-approval {')) questions.push(JSON.parse(l.slice(18))); });
 await sleep(1500);
 const t9 = Date.now(); await pick(`${H}/báo cáo.bin`); for (let i = 0; i < 50 && !questions.length; i++) await sleep(100);
 check('the person there is asked, with the name and the size', /^Chrome \(Linux\) \([0-9.a-f:]+\)\nbáo cáo\.bin\n11\.0 MB$/.test(questions[0]?.requester ?? '') && questions[0].kind === 'files', JSON.stringify(questions)); await shot('file-asked');
-const inbox = `${H}/Downloads/PhoLink`; const there = () => { try { return readdirSync(inbox); } catch { return []; } };
+const inbox = `${H}/Downloads/RemoteLine`; const there = () => { try { return readdirSync(inbox); } catch { return []; } };
 check('nothing is there before the answer', there().length === 0);
 const before2 = lines().length; await c('Input.dispatchKeyEvent', { type: 'rawKeyDown', code: 'KeyZ', key: 'z', windowsVirtualKeyCode: 90 }); await c('Input.dispatchKeyEvent', { type: 'keyUp', code: 'KeyZ', key: 'z', windowsVirtualKeyCode: 90 }); await sleep(300);
 check('and the viewer presses nothing there meanwhile', !lines().slice(before2).some((l) => / KeyPress /.test(l)));
@@ -528,7 +528,7 @@ await sleep(1000);
 // whatever its page does. The same is sent before, to see that it would get there.
 const raw = async () => {
   const from = lines().length;
-  const sentTo = await ev(`(async () => { const i = await import('${SITE}/pholink/input.js'); const c = window.channels; const out = []; const go = (label, p) => { if (c[label]?.readyState === 'open') { c[label].send(p); out.push(label); } };
+  const sentTo = await ev(`(async () => { const i = await import('${SITE}/remoteline/input.js'); const c = window.channels; const out = []; const go = (label, p) => { if (c[label]?.readyState === 'open') { c[label].send(p); out.push(label); } };
     go('mouse_reliable', i.absolute(0.3, 0.3, 900001, { width: 1280, height: 720 })); go('mouse_absolute', i.absolute(0.31, 0.3, 900002, { width: 1280, height: 720 })); go('mouse_reliable', i.button(1, true)); go('mouse_reliable', i.button(1, false));
     go('keyboard', i.key(0x5A, true, 0)); go('keyboard', i.key(0x5A, false, 0)); go('clipboard', JSON.stringify({ type: 'clipboard', text: 'not for here' }));
     const text = JSON.stringify({ type: 'set_fps', value: 5 }); const g = new Uint8Array(2 + text.length); g[1] = text.length; g.set([...text].map((x) => x.charCodeAt(0)), 2); go('general', g); return out.join(' '); })()`);
@@ -561,9 +561,9 @@ await ctl({ cmd: 'revoke', id: devices[0].id });
 check('removed there: said so, and out of the list', await until(on('home')) && await ev(`document.querySelectorAll('#computers li').length===0`), await text('message'));
 await shot('removed');
 const other = JSON.parse(Buffer.from((await ctl({ cmd: 'invite' })).link.split('#')[1], 'base64url'));
-await open(`${SITE}/pholink/#${Buffer.from(JSON.stringify({ ...other, h: ['00'.repeat(32)] })).toString('base64url')}`);
+await open(`${SITE}/remoteline/#${Buffer.from(JSON.stringify({ ...other, h: ['00'.repeat(32)] })).toString('base64url')}`);
 check('another certificate: not connected', await until(`document.getElementById('message').textContent!==''`, 30) && !(await ctl({ cmd: 'pending' })).pending, await text('message'));
-await open(`${SITE}/pholink/#broken`);
+await open(`${SITE}/remoteline/#broken`);
 check('a broken link is said to be', await until(`document.getElementById('message').textContent!==''`), await text('message'));
 console.log('CONSOLE', logs.join('\n'));
 console.log(bad ? `${bad} FAILED` : 'all ok');

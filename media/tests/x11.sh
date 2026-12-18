@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# PhoLink: the X11 capture on X servers of its own (no GPU, no real screen).
+# RemoteLine: the X11 capture on X servers of its own (no GPU, no real screen).
 # Needs: Xvfb, xsetroot, xrandr, bwrap, ipcs. Run from the repository.
 set -u
 T="$(cd "$(dirname "$1")" && pwd)/$(basename "$1")"; BAD=0

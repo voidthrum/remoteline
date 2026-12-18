@@ -112,14 +112,14 @@ pub fn config_path() -> &'static str {
 
 /// `agent_config.json` in the working directory when one exists there (dev
 /// checkouts, older setups) and may be trusted (`working_dir_config_usable`);
-/// otherwise the per-user config directory (`%APPDATA%\pholink`,
-/// `~/.config/pholink`, ...), since the install location (e.g.
+/// otherwise the per-user config directory (`%APPDATA%\remoteline`,
+/// `~/.config/remoteline`, ...), since the install location (e.g.
 /// Program Files) is not writable. The services always pass `--config`.
 fn default_config_path() -> String {
     const NAME: &str = "agent_config.json";
     let here = std::path::Path::new(NAME);
     if here.exists() {
-        let per_user = dirs::config_dir().map(|d| d.join("pholink"));
+        let per_user = dirs::config_dir().map(|d| d.join("remoteline"));
         match working_dir_config_usable(here, per_user.as_deref()) {
             Ok(()) => return NAME.to_string(),
             // Before logging starts: on standard error. The file is left alone.
@@ -132,13 +132,80 @@ fn default_config_path() -> String {
         }
     }
     match dirs::config_dir() {
-        Some(dir) => {
-            let dir = dir.join("pholink");
+        Some(base) => {
+            let mut dir = base.join("remoteline");
+            // This program was called PhoLink: its devices, passwords and
+            // certificates are taken over once.
+            let old = base.join("pholink");
+            match take_over_old_folder(&old, &dir) {
+                Ok(true) => eprintln!("RemoteLine took over the settings and devices of PhoLink from {}", old.display()),
+                Ok(false) => {}
+                // Not copied: go on with the old folder, so that nothing is lost, and try again at the next start.
+                Err(e) => {
+                    eprintln!("WARN: could not copy the data of PhoLink from {} ({e}); using it where it is", old.display());
+                    dir = old;
+                }
+            }
             let _ = fs::create_dir_all(&dir);
             dir.join(NAME).to_string_lossy().into_owned()
         }
         None => NAME.to_string(),
     }
+}
+
+/// Copies the folder `old` (this program's data under its former name) to
+/// `new`, once: only when `old` is a real folder (no link, and on Unix owned
+/// by this user) and `new` does not exist. The copy is made beside `new` and
+/// put in its place in one step, so that a copy that fails halfway leaves
+/// nothing that the next start would take for the whole. `old` is not touched.
+/// Links inside it are not followed or copied. Whether it copied.
+fn take_over_old_folder(old: &std::path::Path, new: &std::path::Path) -> std::io::Result<bool> {
+    let meta = match fs::symlink_metadata(old) {
+        Ok(m) if m.is_dir() => m,
+        _ => return Ok(false),
+    };
+    if fs::symlink_metadata(new).is_ok() {
+        return Ok(false);
+    }
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt;
+        if meta.uid() != unsafe { libc::geteuid() } {
+            return Ok(false);
+        }
+    }
+    let name = new.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+    let moving = new.with_file_name(format!("{name}.moving"));
+    let _ = fs::remove_dir_all(&moving);
+    let done = copy_tree(old, &moving).and_then(|()| fs::rename(&moving, new));
+    if let Err(e) = done {
+        let _ = fs::remove_dir_all(&moving);
+        return Err(e);
+    }
+    let _ = meta;
+    Ok(true)
+}
+
+fn copy_tree(from: &std::path::Path, to: &std::path::Path) -> std::io::Result<()> {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::DirBuilderExt;
+        fs::DirBuilder::new().mode(0o700).create(to)?;
+    }
+    #[cfg(not(unix))]
+    fs::create_dir(to)?;
+    for entry in fs::read_dir(from)? {
+        let entry = entry?;
+        let kind = entry.file_type()?;
+        let target = to.join(entry.file_name());
+        if kind.is_dir() {
+            copy_tree(&entry.path(), &target)?;
+        } else if kind.is_file() {
+            fs::copy(entry.path(), &target)?;
+        }
+    }
+    fs::set_permissions(to, fs::metadata(from)?.permissions())?;
+    Ok(())
 }
 
 /// Whether `agent_config.json` found in the working directory may be used
@@ -259,18 +326,103 @@ fn keep_owner(file: &fs::File, path: &std::path::Path, dir: &std::path::Path) ->
 }
 
 #[cfg(test)]
+mod take_over_tests {
+    use super::take_over_old_folder;
+    use std::fs;
+    use std::path::PathBuf;
+
+    fn scratch() -> PathBuf {
+        let dir = std::env::temp_dir().join(format!("remoteline-take-{}", super::to_hex(&super::random_bytes(6))));
+        fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    #[test]
+    fn the_old_folder_is_copied_once_with_its_files_and_their_modes() {
+        let root = scratch();
+        let (old, new) = (root.join("pholink"), root.join("remoteline"));
+        fs::create_dir_all(old.join("certs")).unwrap();
+        fs::write(old.join("agent_config.json"), "{\"devices\":1}").unwrap();
+        fs::write(old.join("certs/key.pem"), "secret").unwrap();
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            fs::set_permissions(old.join("certs/key.pem"), fs::Permissions::from_mode(0o600)).unwrap();
+        }
+        assert!(take_over_old_folder(&old, &new).unwrap());
+        assert_eq!(fs::read_to_string(new.join("agent_config.json")).unwrap(), "{\"devices\":1}");
+        assert_eq!(fs::read_to_string(new.join("certs/key.pem")).unwrap(), "secret");
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            assert_eq!(fs::metadata(new.join("certs/key.pem")).unwrap().permissions().mode() & 0o777, 0o600);
+        }
+        // the old one stays, and a second start copies nothing
+        assert!(old.join("agent_config.json").exists());
+        fs::write(old.join("later.txt"), "x").unwrap();
+        assert!(!take_over_old_folder(&old, &new).unwrap());
+        assert!(!new.join("later.txt").exists());
+        assert!(!root.join("remoteline.moving").exists());
+    }
+
+    #[test]
+    fn a_new_folder_is_never_written_over_and_no_old_one_is_no_error() {
+        let root = scratch();
+        let (old, new) = (root.join("pholink"), root.join("remoteline"));
+        assert!(!take_over_old_folder(&old, &new).unwrap());
+        fs::create_dir_all(&old).unwrap();
+        fs::create_dir_all(&new).unwrap();
+        fs::write(old.join("a"), "old").unwrap();
+        fs::write(new.join("a"), "new").unwrap();
+        assert!(!take_over_old_folder(&old, &new).unwrap());
+        assert_eq!(fs::read_to_string(new.join("a")).unwrap(), "new");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_link_is_not_followed() {
+        let root = scratch();
+        let (target, old, new) = (root.join("elsewhere"), root.join("pholink"), root.join("remoteline"));
+        fs::create_dir_all(&target).unwrap();
+        fs::write(target.join("x"), "x").unwrap();
+        std::os::unix::fs::symlink(&target, &old).unwrap();
+        assert!(!take_over_old_folder(&old, &new).unwrap());
+        assert!(!new.exists());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_copy_that_fails_leaves_nothing_behind() {
+        use std::os::unix::fs::PermissionsExt;
+        if unsafe { libc::geteuid() } == 0 {
+            return; // root reads everything
+        }
+        let root = scratch();
+        let (old, new) = (root.join("pholink"), root.join("remoteline"));
+        fs::create_dir_all(&old).unwrap();
+        fs::write(old.join("ok"), "x").unwrap();
+        fs::write(old.join("closed"), "x").unwrap();
+        fs::set_permissions(old.join("closed"), fs::Permissions::from_mode(0o000)).unwrap();
+        assert!(take_over_old_folder(&old, &new).is_err());
+        assert!(!new.exists() && !root.join("remoteline.moving").exists());
+        fs::set_permissions(old.join("closed"), fs::Permissions::from_mode(0o600)).unwrap();
+        assert!(take_over_old_folder(&old, &new).unwrap(), "a later start tries again");
+    }
+}
+
+#[cfg(test)]
 mod identity_tests {
     /// Installed beside the original Lunaris, nothing is shared with it.
     #[test]
     fn nothing_is_shared_with_the_original() {
         let path = super::default_config_path();
-        assert!(path.contains("pholink") && !path.contains(concat!("lunaris", "-agent")), "{path}");
+        assert!(path.contains("remoteline") && !path.contains(concat!("lunaris", "-agent")), "{path}");
         assert_eq!(super::default_port(), 6868);
         #[cfg(target_os = "linux")]
-        assert_eq!(crate::SYSTEM_DATA_DIR, "/var/lib/pholink");
-        assert!(approval_channel::PIPE_NAME.contains("pholink"));
+        assert_eq!(crate::SYSTEM_DATA_DIR, "/var/lib/remoteline");
+        assert!(approval_channel::PIPE_NAME.contains("remoteline"));
         #[cfg(target_os = "linux")]
-        assert_eq!(crate::capture_service::SOCKET_PATH, "/run/pholink/capture.sock");
+        assert_eq!(crate::capture_service::SOCKET_PATH, "/run/remoteline/capture.sock");
     }
 }
 

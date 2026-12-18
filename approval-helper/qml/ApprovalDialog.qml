@@ -29,7 +29,7 @@ Popup {
     readonly property var viText: ({
         "Someone wants to send you a file": "Có người muốn gửi file cho bạn",
         "Someone wants to control this computer": "Có người muốn điều khiển máy này",
-        "It is put into Downloads/PhoLink and is not opened. They cannot see your files. Only accept a file you expect.": "File được cất vào Downloads/PhoLink và không được mở. Họ không xem được file của bạn. Chỉ nhận file bạn đang chờ.",
+        "It is put into Downloads/RemoteLine and is not opened. They cannot see your files. Only accept a file you expect.": "File được cất vào Downloads/RemoteLine và không được mở. Họ không xem được file của bạn. Chỉ nhận file bạn đang chờ.",
         "They will see your screen and can use the keyboard and mouse. Only accept people you know.": "Họ sẽ thấy màn hình và dùng được bàn phím, chuột của bạn. Chỉ chấp nhận người bạn biết.",
         "Someone wants to open a terminal": "Có người muốn mở terminal",
         "They want to open a terminal: run any command as you on this computer. Only accept when you expect it.": "Họ muốn mở terminal: chạy mọi lệnh trên máy này với quyền của bạn. Chỉ chấp nhận khi bạn biết trước việc này.",
@@ -160,7 +160,7 @@ Popup {
             text: dialog.terminal
                 ? dialog.t("They want to open a terminal: run any command as you on this computer. Only accept when you expect it.")
                 : dialog.files
-                ? dialog.t("It is put into Downloads/PhoLink and is not opened. They cannot see your files. Only accept a file you expect.")
+                ? dialog.t("It is put into Downloads/RemoteLine and is not opened. They cannot see your files. Only accept a file you expect.")
                 : dialog.t("They will see your screen and can use the keyboard and mouse. Only accept people you know.")
             color: dialog.terminal ? Theme.textStrong : Theme.textMuted
             font.pixelSize: dialog.terminal ? 13 : 12
