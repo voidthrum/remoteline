@@ -4,17 +4,21 @@
 #
 #   curl -fsSL https://raw.githubusercontent.com/VoidThrum/pholink/main/scripts/packaging/macos/install.sh | sh
 #   sh install.sh [--version 0.9.15]     install or update
+#   sh install.sh --strict               refuse to install unless GitHub confirms where
+#                                        the file was built (needs the `gh` command)
 #   sh install.sh --uninstall            remove the app and its login item
 #
 # What it does: downloads the release with curl (a file fetched this way has no
 # quarantine mark, so Gatekeeper does not stop it), checks its SHA-256 against
-# the release's SHA256SUMS, puts PhoLink.app in ~/Applications, signs it ad hoc
-# when its signature does not verify, and starts it at each login with a
+# the release's SHA256SUMS, puts PhoLink.app in ~/Applications, checks its ad-hoc
+# signature (made when it was built), and starts it at each login with a
 # launchd agent. Nothing outside your home folder is touched.
 #
 # The checksum comes from the same release as the file: it catches a damaged
 # download, not a release someone else replaced. With the GitHub CLI (`gh`)
-# installed, the script also checks where the file was built.
+# installed, the script also checks where the file was built; without it, it
+# says so, and --strict refuses to go on. There is no signature of ours to check
+# yet (the release signing key does not exist).
 #
 # For tests: PHOLINK_FROM=<folder with the .tar.gz and SHA256SUMS> installs from
 # there; PHOLINK_APP_DIR sets where the app goes; PHOLINK_NO_LAUNCHD=1 leaves
@@ -46,9 +50,11 @@ uninstall() {
 }
 
 version=""
+strict=0
 while [ $# -gt 0 ]; do
     case "$1" in
         --uninstall) uninstall ;;
+        --strict) strict=1 ;;
         --version) [ $# -ge 2 ] || die "--version needs a number"; version="$2"; shift ;;
         -h|--help) say "usage: install.sh [--version N] [--uninstall]"; exit 0 ;;
         *) die "unknown option $1" ;;
@@ -108,11 +114,17 @@ have="$(shasum -a 256 "$work/$archive" | cut -d' ' -f1)"
 [ -n "$want" ] && [ "$want" = "$have" ] || die "the checksum of $archive does not match: not installed"
 say "Checksum matches."
 
-if [ -z "${PHOLINK_FROM:-}" ] && command -v gh >/dev/null 2>&1; then
-    if gh attestation verify "$work/$archive" --repo "$REPO" >/dev/null 2>&1; then
-        say "GitHub confirms the file was built from this repository."
+if [ -z "${PHOLINK_FROM:-}" ]; then
+    if command -v gh >/dev/null 2>&1; then
+        if gh attestation verify "$work/$archive" --repo "$REPO" >/dev/null 2>&1; then
+            say "GitHub confirms the file was built from this repository."
+        else
+            die "GitHub could not confirm where the file was built: not installed"
+        fi
+    elif [ "$strict" = 1 ]; then
+        die "--strict needs the GitHub CLI (gh) to check where the file was built"
     else
-        die "GitHub could not confirm where the file was built: not installed"
+        say "Warning: where the file was built was not checked (install gh for that, or use --strict)."
     fi
 fi
 
@@ -124,8 +136,11 @@ mkdir -p "$APP_DIR"
 rm -rf "$APP"
 mv "$work/PhoLink.app" "$APP"
 xattr -dr com.apple.quarantine "$APP" 2>/dev/null || true
+# The package was signed ad hoc when it was built. One whose signature does not
+# hold is not signed again here: signing it would vouch for nothing.
 if ! codesign --verify --strict "$APP" >/dev/null 2>&1; then
-    codesign --force --sign - --identifier "$LABEL" "$APP"
+    rm -rf "$APP"
+    die "the signature of the package does not hold: not installed"
 fi
 
 if [ "${PHOLINK_NO_LAUNCHD:-}" != 1 ]; then
