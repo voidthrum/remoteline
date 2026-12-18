@@ -379,7 +379,7 @@ pub fn secure_data_dir() -> Result<PathBuf, String> {
 
 /// This program was called PhoLink: when its data folder is made new
 /// (`%ProgramData%\RemoteLine`) and the old one (`%ProgramData%\PhoLink`) is
-/// a real folder, its files are copied in, once; they get the permissions of
+/// a real folder owned and locked by SYSTEM or Administrators (see `trusted`), its files are copied in, once; they get the permissions of
 /// `secure_data_dir` right after. The old folder stays. When the copy fails
 /// the new folder is taken away again and the service does not start on half
 /// of its data: the next start tries again.
@@ -398,11 +398,43 @@ fn copy_old_data_into(dir: &Path) -> Result<(), String> {
         }
         Ok(())
     }
+    // Any user can make a folder in %ProgramData% before there is a service:
+    // what is copied must be what an administrator or SYSTEM kept there, in
+    // folders and files that only they could write, with no link in between.
+    // Anything else is not taken over (the service starts as on a first install).
+    fn trusted(path: &Path) -> bool {
+        if !already_locked(path) {
+            return false;
+        }
+        let Ok(entries) = std::fs::read_dir(path) else { return false };
+        for entry in entries {
+            let Ok(entry) = entry else { return false };
+            let Ok(kind) = entry.file_type() else { return false };
+            if kind.is_symlink() {
+                return false;
+            }
+            if kind.is_dir() {
+                if !trusted(&entry.path()) {
+                    return false;
+                }
+            } else if !kind.is_file() || !already_locked(&entry.path()) {
+                return false;
+            }
+        }
+        true
+    }
     let Some(base) = dir.parent() else { return Ok(()) };
     let old = base.join("PhoLink");
     match std::fs::symlink_metadata(&old) {
-        Ok(m) if m.is_dir() => {}
+        Ok(m) if m.is_dir() && !m.file_type().is_symlink() => {}
         _ => return Ok(()),
+    }
+    if !trusted(&old) {
+        log::warn!(
+            "{} is not owned and locked by SYSTEM or Administrators: its data is not taken over",
+            old.display()
+        );
+        return Ok(());
     }
     walk(&old, dir).map_err(|e| {
         let _ = std::fs::remove_dir_all(dir);
