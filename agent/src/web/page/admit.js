@@ -20,6 +20,9 @@ export class Admit {
     // (One at a time: what is on screen is not swapped under the finger.)
     if (this.id) return;
     this.id = id;
+    // (The computer lets it go after two minutes: so does the box.)
+    clearTimeout(this.timer);
+    this.timer = setTimeout(() => this.close(), 120000);
     $('admitWho').textContent = t('Một thiết bị mới xin vào: {0} ({1}).', String(name).slice(0, 60), String(address).slice(0, 60));
     $('admitDigits').textContent = String(digits).slice(0, 12);
     $('admit').hidden = false;
@@ -31,6 +34,7 @@ export class Admit {
   }
 
   close() {
+    clearTimeout(this.timer);
     this.id = '';
     $('admit').hidden = true;
     $('admitWho').textContent = '';

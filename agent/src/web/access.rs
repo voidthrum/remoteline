@@ -872,7 +872,9 @@ impl Access {
             Pairing::Open { until, .. } | Pairing::Link { until, .. } | Pairing::Direct { until, .. } => now >= *until,
             // (One that waits for Tailscale may be replaced; one a device in control is
             // looking at may not: its yes is for that request.)
-            Pairing::Committed { waiting, .. } | Pairing::Waiting(waiting) => now >= waiting.until || waiting.tailnet,
+            // (One not yet told to the device in control has not been seen by anybody.)
+            Pairing::Committed { waiting, .. } => now >= waiting.until || waiting.by_password(),
+            Pairing::Waiting(waiting) => now >= waiting.until || waiting.tailnet,
         }
     }
 
@@ -1678,8 +1680,9 @@ pub(crate) mod tests {
         a.set_approve_by_device(true).unwrap();
         assert!(a.pair_vouch(&request, PW, ip(), false, now).await.is_err(), "it ended with the switch");
         // Nobody said yes in time, or the password came too late.
+        // One that nobody was told of yet may be replaced; one a device in control is looking at may not, whoever asks.
+        let _unseen = a.pair_ask("x", &b.public(), IpAddr::from([10, 8, 0, 1]), &certs(), now).unwrap();
         let (request, ..) = asks_in_control(&b, &a, now).unwrap();
-        // One a device in control is looking at is not replaced by another ask, whoever makes it.
         assert!(asks_in_control(&b, &a, now).is_err() && a.asking(now).unwrap().0 == request);
         assert!(a.approve_asked(&request, true, "Phone", now + ASK_ANSWER).is_err());
         let t = now + ASK_ANSWER;
