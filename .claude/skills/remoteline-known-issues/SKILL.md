@@ -27,6 +27,7 @@ Remove an entry when it is fixed or disproved. "Suspected": found by reading, wr
 | page on GitHub | Firefox 158 refuses the connection (not found out why); Safari not tried |
 | firewall.rs | Offered until done from the window once, also when the ports are open already |
 | manage.rs, NSIS finish page | Never run on a real Windows |
+| Adding by the device in control (`pair_ask`, `Admit`, `admit.js`) | Never run with a real second device or in a real browser session; the page flow (`joinByPassword` asking `pair_tailnet` first, then `pair_ask`) has no DOM test. The digits are compared by the person only |
 | Adding by the password over Tailscale (`pair_tailnet`) | Linux hosts only (`whois`); the page's step (`joinByPassword`, `join` in app.js) was never run against a real tailnet. A link, which says anything, can lead a browser to another computer that then hears the password: the page says to type it only for a link one made |
 | sign-in at one computer by several people | One password for all devices |
 

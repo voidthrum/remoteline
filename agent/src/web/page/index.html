@@ -43,6 +43,7 @@
     <button data-t>Thêm thiết bị này</button>
   </form>
   <section id="check" hidden><p data-t>Ở máy kia, bấm Cho phép nếu thấy đúng số này:</p><p class="number" id="number"></p><p id="checkWait" class="spin" data-t>Đang chờ máy kia…</p><p id="agreeNote" class="note" data-t hidden>Máy kia nói đã cho phép. Nếu bạn chưa bấm Cho phép ở đó, hoặc số ở đó khác số này, thì có người đứng giữa: bấm Quay lại.</p><button id="agree" type="button" data-t hidden>Tôi đã bấm Cho phép, hai số giống nhau</button><p id="oldPairing" class="note" data-t hidden>Máy này dùng RemoteLine bản cũ: người sửa được link trên đường gửi có thể làm hai số giống nhau. Chỉ bấm Cho phép nếu địa chỉ IP hiện ở máy đó đúng là của thiết bị này, hoặc cập nhật RemoteLine ở máy đó rồi xin link mới.</p></section>
+  <section id="join" hidden><p id="joinAbout"></p><p class="number" id="joinWhere"></p><p class="note" id="joinPrint"></p><p class="note" data-t>Chỉ tiếp tục nếu chính bạn đã tạo link này ở máy đó, bằng “Copy link địa chỉ mới”. Một link nói gì cũng được: ai cũng có thể làm link tới một máy của họ.</p><button id="joinGo" type="button" data-t>Tiếp tục</button></section>
   <form id="login" hidden>
     <div id="byPasskey" hidden><button id="usePasskey" type="button" data-t>Vào bằng vân tay</button><p class="note" data-t>Vân tay, khuôn mặt hoặc khóa màn hình của thiết bị này. Hoặc nhập mật khẩu ở dưới.</p></div>
     <label hidden><span data-t>Máy</span><input id="username" name="username" autocomplete="username" readonly tabindex="-1"></label>
@@ -231,6 +232,12 @@
   <div id="keysBar">
     <button id="hideKeys" type="button" data-label="Ẩn bàn phím"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
     <div id="keysRow"></div>
+  </div>
+  <div id="admit" role="alertdialog" aria-live="assertive" hidden>
+    <p id="admitWho"></p>
+    <p class="number" id="admitDigits"></p>
+    <p class="note" data-t>Bấm Cho vào chỉ nếu số này giống số đang hiện trên thiết bị mới, và chính bạn đang cầm nó. Thiết bị mới vẫn phải nhập mật khẩu.</p>
+    <div><button id="admitYes" type="button" data-t>Cho vào</button><button id="admitNo" class="quiet" type="button" data-t>Không</button></div>
   </div>
   <div id="chat" role="dialog" data-label="Trò chuyện" hidden>
     <header><h2 data-t>Trò chuyện</h2><button id="chatClose" type="button" data-label="Đóng"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>

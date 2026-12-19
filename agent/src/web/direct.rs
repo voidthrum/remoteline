@@ -437,6 +437,11 @@ enum Ask {
     /// and no secret (only when that is turned on here). `hashes`: the
     /// certificates it holds this computer to, as its link names them.
     PairTailnet { id: u32, name: String, public_key: String, hashes: Vec<String> },
+    /// A browser with no link and no secret asks the device in control to let
+    /// it in (only when that is turned on here); then `PairReveal`, the
+    /// device in control sees the six digits and says yes or no, and the
+    /// password adds it (`PairVouch`).
+    PairAsk { id: u32, name: String, public_key: String, hashes: Vec<String> },
     /// Then, after `PairReveal`, the password: with it the device is added.
     PairVouch { id: u32, request: String, password: String },
     /// Of a page of before 0.9.6: that pairing can be relayed.
@@ -506,9 +511,23 @@ async fn respond(shared: &Shared, ip: std::net::IpAddr, local: Option<std::net::
             Err(_) => (refused(id), None),
         },
         Ask::PairReveal { id, request, nonce } => match access.pair_reveal(&request, &nonce, now) {
-            Ok(nonce) => (json!({ "id": id, "nonce": nonce }), None),
+            Ok(nonce) => {
+                // One that asks the device in control: it is shown now.
+                if let Some((asked, pending)) = access.asking(now) {
+                    let shown = common::SignalingMessage::Admit { target_id: "this".into(), id: asked, name: pending.name, address: pending.address, digits: pending.check };
+                    shared.web.controller.tell_holder(shown);
+                }
+                (json!({ "id": id, "nonce": nonce }), None)
+            }
             Err(_) => (refused(id), None),
         },
+        Ask::PairAsk { id, name, public_key, hashes } => {
+            // (Nobody to ask: nothing is begun.)
+            match shared.web.controller.can_approve().then(|| access.pair_ask(&name, &public_key, ip, &hashes, now)) {
+                Some(Ok((request, commitment))) => (json!({ "id": id, "request": request, "commitment": commitment, "cert": access.cert }), None),
+                _ => (refused(id), None),
+            }
+        }
         // Whether Tailscale says the peer is the person's own other device is
         // asked only when this is turned on (it asks Tailscale each time), and
         // again with the password.
@@ -529,6 +548,7 @@ async fn respond(shared: &Shared, ip: std::net::IpAddr, local: Option<std::net::
         Ask::PairOld { id, .. } => (refused(id), None),
         Ask::Status { id, request } => match access.pair_status(&request, now) {
             PairStatus::Waiting => (json!({ "id": id, "state": "waiting" }), None),
+            PairStatus::Approved => (json!({ "id": id, "state": "approved" }), None),
             PairStatus::Refused => (json!({ "id": id, "state": "refused" }), None),
             PairStatus::Accepted { device, cert, ticket } => (json!({ "id": id, "state": "accepted", "device": device, "cert": cert, "ticket": ticket }), None),
         },
@@ -723,6 +743,35 @@ mod tests {
         assert!(s.web.access.devices().is_empty());
         // Nothing else is let in with it.
         assert_eq!(page.ask(json!({ "op": "pair_tailnet", "id": 3, "name": "x", "public_key": b.public() })).await["error"], "denied");
+    }
+
+    /// A new device asks the one in control: only when that is on and there is
+    /// one, and the one in control is shown the digits once the number is told.
+    #[tokio::test]
+    async fn a_new_device_asks_the_one_in_control_to_let_it_in() {
+        let s = site().await;
+        let mut page = s.page().await;
+        let b = Browser::new();
+        let ask = |id: u32| json!({ "op": "pair_ask", "id": id, "name": "Chrome", "public_key": b.public(), "hashes": [s.web.access.cert.clone()] });
+        assert_eq!(page.ask(ask(1)).await["error"], "denied", "off");
+        s.web.access.set_approve_by_device(true).unwrap();
+        assert_eq!(page.ask(ask(2)).await["error"], "denied", "nobody is in control");
+        let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
+        s.web.controller.claim("someone", "conn-1", &tx, None).unwrap();
+        let begun = page.ask(ask(3)).await;
+        let request = begun["request"].as_str().unwrap().to_string();
+        assert!(begun["commitment"].is_string() && begun["cert"] == s.web.access.cert.as_str());
+        assert!(rx.try_recv().is_err(), "shown only once the number is told");
+        let said = page.ask(json!({ "op": "pair_reveal", "id": 4, "request": request, "nonce": "ab".repeat(32) })).await;
+        assert!(said["nonce"].is_string());
+        let Ok(common::SignalingMessage::Admit { id, name, digits, .. }) = rx.try_recv() else { panic!("the one in control is not told") };
+        assert_eq!((id.as_str(), name.as_str(), digits.len()), (request.as_str(), "Chrome", 6));
+        assert_eq!(page.ask(json!({ "op": "status", "id": 5, "request": request })).await["state"], "waiting");
+        s.web.access.approve_asked(&request, true, "Phone", Instant::now()).unwrap();
+        assert_eq!(page.ask(json!({ "op": "status", "id": 6, "request": request })).await["state"], "approved");
+        assert_eq!(page.ask(json!({ "op": "pair_vouch", "id": 7, "request": request, "password": "wrong" })).await["error"], "denied");
+        assert!(page.ask(json!({ "op": "pair_vouch", "id": 8, "request": request, "password": PW })).await["error"].is_null());
+        assert_eq!(s.web.access.devices().len(), 1);
     }
 
     #[tokio::test]

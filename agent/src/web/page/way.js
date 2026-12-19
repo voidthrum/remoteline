@@ -196,6 +196,10 @@ export class Direct {
    *  accept that from this device's Tailscale); then `reveal`, then `vouch`.
    *  `hashes`: the certificates the link names. */
   pairTailnet(name, key, hashes) { return this.ask('pair_tailnet', { name, public_key: key, hashes }); }
+  /** The same, asking the device in control to let this one in (a computer
+   *  where that was turned on, with somebody in control); then `reveal`, the
+   *  digits are shown there, and when it says yes (`status`: "approved") `vouch`. */
+  pairAsk(name, key, hashes) { return this.ask('pair_ask', { name, public_key: key, hashes }); }
   /** The password of that computer, for the device that asked: true when it was added. */
   vouch(request, password) { return this.ask('pair_vouch', { request, password }).then((r) => !!r && !r.error); }
   status(request) { return this.ask('status', { request }); }

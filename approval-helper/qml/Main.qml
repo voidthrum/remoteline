@@ -1166,15 +1166,23 @@ ApplicationWindow {
                         Said { name: window.t("Add my Tailscale devices with the password", "Thêm thiết bị Tailscale của tôi chỉ bằng mật khẩu"); more: window.t("A device on your own Tailscale account opens the address link below and is added by typing the password. Nobody has to be here. Each one is in the log.", "Thiết bị cùng tài khoản Tailscale của bạn mở link địa chỉ bên dưới, nhập mật khẩu là được thêm. Không cần ai ở máy này. Thiết bị nào được thêm cũng có trong nhật ký.") }
                         Toggle { objectName: "tailnetPairingOn"; Accessible.name: window.t("Add my Tailscale devices with the password", "Thêm thiết bị Tailscale của tôi chỉ bằng mật khẩu"); checked: window.state.tailnet_pairing === true; onToggled: { window.ask({ cmd: "tailnet_pairing", on: checked }); checked = Qt.binding(() => window.state.tailnet_pairing === true) } }
                     }
+                    Rule { visible: approveByDevice.visible }
+                    Setting {
+                        id: approveByDevice
+                        objectName: "approveByDevice"
+                        visible: window.state.approve_by_device !== undefined && window.state.approve_by_device !== null
+                        Said { name: window.t("Let the device in control add a new one", "Cho thiết bị đang điều khiển thêm thiết bị mới"); more: window.t("A new device opens the address link below. The device that controls this computer sees six digits, and says yes if they match the new one's. The new device still types the password. Each one is in the log.", "Thiết bị mới mở link địa chỉ bên dưới. Thiết bị đang điều khiển máy này thấy sáu số và bấm Cho vào nếu giống số trên thiết bị mới. Thiết bị mới vẫn phải nhập mật khẩu. Mỗi lần đều ghi vào nhật ký.") }
+                        Toggle { objectName: "approveByDeviceOn"; Accessible.name: window.t("Let the device in control add a new one", "Cho thiết bị đang điều khiển thêm thiết bị mới"); checked: window.state.approve_by_device === true; onToggled: { window.ask({ cmd: "approve_by_device", on: checked }); checked = Qt.binding(() => window.state.approve_by_device === true) } }
+                    }
                     Rule { visible: !!window.state.password }
                     Setting {
                         visible: !!window.state.password
                         Said { name: window.t("Change password", "Đổi mật khẩu"); more: window.t("A new one signs every device out.", "Đổi xong, mọi thiết bị phải nhập lại.") }
                         Act { objectName: "change"; enabled: window.step === "" && !window.state.pending; text: window.t("Change", "Đổi"); Accessible.name: window.t("Change password", "Đổi mật khẩu"); onClicked: { window.settingsOpen = false; window.step = "confirm" } }
                     }
-                    Rule { visible: (window.state.devices || []).length > 0 || window.state.tailnet_pairing === true }
+                    Rule { visible: (window.state.devices || []).length > 0 || window.state.tailnet_pairing === true || window.state.approve_by_device === true }
                     Setting {
-                        visible: (window.state.devices || []).length > 0 || window.state.tailnet_pairing === true
+                        visible: (window.state.devices || []).length > 0 || window.state.tailnet_pairing === true || window.state.approve_by_device === true
                         Said { name: window.t("Copy link to new address", "Copy link địa chỉ mới"); more: window.t("For a device that no longer finds this computer, or a new one of your Tailscale. It still asks for the password.", "Cho thiết bị không còn tìm thấy máy này, hoặc thiết bị Tailscale mới của bạn. Vẫn phải nhập mật khẩu.") }
                         Act { objectName: "address"; text: window.copied === "address" ? window.t("Copied", "Đã copy") : window.t("Copy", "Copy"); Accessible.name: window.t("Copy link to new address", "Copy link địa chỉ mới"); onClicked: window.ask({ cmd: "address" }) }
                     }

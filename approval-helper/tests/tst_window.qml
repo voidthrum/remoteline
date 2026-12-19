@@ -467,6 +467,16 @@ TestCase {
         compare(JSON.stringify(last()), JSON.stringify({ cmd: "tailnet_pairing", on: true }));
         verify(!button("tailnetPairingOn").checked, "what the agent says");
         bridge.answer("tailnet_pairing", { ok: true });
+        // The device in control adding a new one: shown where the agent has it.
+        ready({ devices: [act] });
+        verify(!button("approveByDevice").visible);
+        ready({ devices: [act], approve_by_device: false });
+        tryVerify(() => button("approveByDevice").visible && !button("approveByDeviceOn").checked);
+        button("approveByDeviceOn").checked = true;
+        button("approveByDeviceOn").toggled();
+        compare(JSON.stringify(last()), JSON.stringify({ cmd: "approve_by_device", on: true }));
+        verify(!button("approveByDeviceOn").checked, "what the agent says");
+        bridge.answer("approve_by_device", { ok: true });
         // Not left behind.
         window.settingsOpen = false;
         ready({ devices: [act], look_only: true });

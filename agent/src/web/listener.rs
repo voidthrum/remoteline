@@ -349,6 +349,17 @@ impl Controller {
         control.turn == turn && control.holder.as_ref().is_some_and(|h| h.tx.send(message).is_ok())
     }
 
+    /// Whether some device is in control and so can say yes to a new one
+    /// (one that may only look is never in control).
+    pub fn can_approve(&self) -> bool {
+        self.lock().holder.is_some()
+    }
+
+    /// To the browser in control, whoever it is now.
+    pub fn tell_holder(&self, message: SignalingMessage) -> bool {
+        self.lock().holder.as_ref().is_some_and(|h| h.tx.send(message).is_ok())
+    }
+
     /// Whose turn it is now (0: nobody's).
     pub fn turn(&self) -> u64 {
         let control = self.lock();
@@ -771,6 +782,7 @@ fn router(shared: Shared) -> Router {
         .route("/viewer.js", file(include_str!("page/viewer.js"), "text/javascript; charset=utf-8"))
         .route("/text.js", file(include_str!("page/text.js"), "text/javascript; charset=utf-8"))
         .route("/chat.js", file(include_str!("page/chat.js"), "text/javascript; charset=utf-8"))
+        .route("/admit.js", file(include_str!("page/admit.js"), "text/javascript; charset=utf-8"))
         .route("/phone.js", file(include_str!("page/phone.js"), "text/javascript; charset=utf-8"))
         .route("/touch.js", file(include_str!("page/touch.js"), "text/javascript; charset=utf-8"))
         .route("/terminal.js", file(include_str!("page/terminal.js"), "text/javascript; charset=utf-8"))
@@ -1365,6 +1377,15 @@ async fn pump(
                     }
                     continue;
                 }
+                if let SignalingMessage::AdmitAnswer { id, accept, .. } = &sig {
+                    // Only of the one in control, and only for the request it was
+                    // shown (nobody else knows its id).
+                    if shared.web.controller.holds(who.conn) && shared.web.controller.may_act(who.conn) {
+                        let name = shared.web.access.devices().into_iter().find(|d| d.id == who.device).map(|d| d.name).unwrap_or_default();
+                        let _ = shared.web.access.approve_asked(id, *accept, &name, Instant::now());
+                    }
+                    continue;
+                }
                 if let SignalingMessage::Terminal { action, data, n, cols, rows, .. } = &sig {
                     if action == "close" {
                         terminal = None;
@@ -1954,6 +1975,47 @@ mod tests {
         }
         let (began, more) = c.began();
         assert_eq!((began.len(), more), (MAX_BEGAN, 5));
+    }
+
+    #[tokio::test]
+    async fn only_the_one_in_control_lets_a_new_device_in() {
+        let mut s = site().await;
+        let (a, b) = (paired(&s.web.access).await, paired(&s.web.access).await);
+        let (ca, cb) = (s.cookie(&a).await, s.cookie(&b).await);
+        let (mut wa, mut wb) = (s.socket(&ca).await, s.socket(&cb).await);
+        let answer = |id: &str, accept: bool| SignalingMessage::AdmitAnswer { target_id: "x".into(), id: id.into(), accept };
+        let now = Instant::now();
+        s.web.access.set_approve_by_device(true).unwrap();
+        let newcomer = crate::web::access::tests::Browser::new();
+        let certs = vec![s.web.access.cert.clone()];
+        let (request, _) = s.web.access.pair_ask("Laptop", &newcomer.public(), IpAddr::from([10, 1, 1, 1]), &certs, now).unwrap();
+        s.web.access.pair_reveal(&request, &"ab".repeat(32), now).unwrap();
+        assert!(!s.web.controller.can_approve());
+        // Nobody is in control: nobody's yes counts.
+        say(&mut wa, answer(&request, true)).await;
+        say(&mut wb, answer(&request, true)).await;
+        assert!(told(&mut wa).await.is_none());
+        assert_eq!(s.web.access.pair_status(&request, now), crate::web::access::PairStatus::Waiting);
+        say(&mut wa, request_session()).await;
+        assert!(hears(&mut s.inbound).await.is_some());
+        assert!(s.web.controller.can_approve());
+        // Shown to the one in control, and to nobody else.
+        assert!(s.web.controller.tell_holder(SignalingMessage::Admit { target_id: "this".into(), id: request.clone(), name: "Laptop".into(), address: "10.1.1.1".into(), digits: "123456".into() }));
+        assert!(matches!(told(&mut wa).await, Some(SignalingMessage::Admit { id, .. }) if id == request));
+        assert!(told(&mut wb).await.is_none());
+        // Another device's yes, or one for another request, is nothing.
+        say(&mut wb, answer(&request, true)).await;
+        say(&mut wa, answer(&"00".repeat(16), true)).await;
+        assert!(told(&mut wa).await.is_none());
+        assert_eq!(s.web.access.pair_status(&request, now), crate::web::access::PairStatus::Waiting);
+        say(&mut wa, answer(&request, true)).await;
+        for _ in 0..50 {
+            if s.web.access.pair_status(&request, now) == crate::web::access::PairStatus::Approved {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
+        assert_eq!(s.web.access.pair_status(&request, now), crate::web::access::PairStatus::Approved);
     }
 
     #[tokio::test]

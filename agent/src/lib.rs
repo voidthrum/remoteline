@@ -140,6 +140,12 @@ enum Command {
         /// on or off
         value: String,
     },
+    /// Let the device in control say yes to a new one (which still types the
+    /// password): on or off (only while nobody is in control)
+    Approve {
+        /// on or off
+        value: String,
+    },
     /// The devices that may connect
     Devices,
     /// What happened here: who signed in, was in control, and how long
@@ -297,6 +303,7 @@ async fn main_async(args: Args) -> Result<(), Box<dyn std::error::Error + Send +
         Some(Command::Pair { trust_network, code, link, view }) => return cli::pair(&config_path, *trust_network, *code, *link, *view),
         Some(Command::Address) => return cli::address(&config_path),
         Some(Command::Tailnet { value }) => return cli::tailnet(&config_path, value),
+        Some(Command::Approve { value }) => return cli::approve(&config_path, value),
         Some(Command::Devices) => return cli::devices(&config_path),
         Some(Command::Log { device }) => return cli::log(&config_path, device.as_deref()),
         Some(Command::Revoke { id }) => return cli::revoke(&config_path, id),

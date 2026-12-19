@@ -369,6 +369,7 @@ mod tests {
             Clipboard { on: true },
             WakeOthers { on: true },
             TailnetPairing { on: true },
+            ApproveByDevice { on: true },
             ClosePairing,
             TerminalAllow { id: String::new(), mode: crate::web::access::Allowed::Ask },
             PasskeyAllow { id: String::new(), on: true },

@@ -157,6 +157,24 @@ pub fn tailnet(config_path: &str, value: &str) -> Res<()> {
     Ok(())
 }
 
+/// `remoteline approve on|off`.
+pub fn approve(config_path: &str, value: &str) -> Res<()> {
+    let on = match value.trim().to_ascii_lowercase().as_str() {
+        "on" => true,
+        "off" => false,
+        _ => return Err("on or off".into()),
+    };
+    ask(config_path, Request::ApproveByDevice { on })?;
+    if on {
+        println!("On. While a device controls this computer, a new device that opens the address link (`remoteline address`) shows six digits there.");
+        println!("Whoever holds that device compares them and says yes; the new device then types the password.");
+        println!("Turn it off with `remoteline approve off`; every device added this way shows in `remoteline devices` and `remoteline log`.");
+    } else {
+        println!("Off. A device is added again only by a link and a person here.");
+    }
+    Ok(())
+}
+
 /// `remoteline devices`.
 pub fn devices(config_path: &str) -> Res<()> {
     let answer = ask(config_path, Request::Devices)?;

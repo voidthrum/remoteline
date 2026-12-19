@@ -95,6 +95,12 @@ pub enum SignalingMessage {
     Chat { target_id: String, id: String, text: String },
     /// What became of a browser's line: "shown", "unattended" or "refused".
     ChatSent { target_id: String, id: String, status: String },
+    /// A new device asks to be let in (agent web/access.rs `pair_ask`): to the
+    /// browser in control, with the six digits that device shows. `id` is its
+    /// request.
+    Admit { target_id: String, id: String, name: String, address: String, digits: String },
+    /// The browser in control says yes or no to that request.
+    AdmitAnswer { target_id: String, id: String, accept: bool },
     /// The terminal, both ways; `data` is base64, `n` counts bytes
     /// (docs/superpowers/specs/2026-11-30-remoteline-terminal-design.md).
     Terminal {
@@ -158,6 +164,8 @@ impl SignalingMessage {
             | AccessRequest { target_id, .. }
             | Chat { target_id, .. }
             | ChatSent { target_id, .. }
+            | Admit { target_id, .. }
+            | AdmitAnswer { target_id, .. }
             | Terminal { target_id, .. }
             | File { target_id, .. }
             | Wake { target_id }
@@ -183,6 +191,8 @@ impl SignalingMessage {
             | AccessRequest { target_id, .. }
             | Chat { target_id, .. }
             | ChatSent { target_id, .. }
+            | Admit { target_id, .. }
+            | AdmitAnswer { target_id, .. }
             | Terminal { target_id, .. }
             | File { target_id, .. }
             | Wake { target_id }

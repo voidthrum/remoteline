@@ -449,7 +449,9 @@ await open(`${SITE}/remoteline/#${Buffer.from(JSON.stringify({ ...decoded, a: ['
 await until(`document.getElementById('message').textContent!==''`, 15);
 check('an address where it is not is not kept', await stored('') === '10.255.255.1', await stored(''));
 await open(`${SITE}/remoteline/#${Buffer.from(JSON.stringify({ ...decoded, h: ['ab'.repeat(32)] })).toString('base64url')}`);
-check('a computer this browser is not paired with is said to be', await until(`document.getElementById('message').textContent!==''`), await text('message'));
+check('a computer this browser is not paired with is first said to be, with where it leads', await until(on('join')) && (await text('joinWhere')).length > 0 && (await text('joinPrint')).length > 0, await text('joinAbout'));
+await ev(`document.getElementById('joinGo').click()`);
+check('and refused when it is not the one it names', await until(`document.getElementById('message').textContent!==''`), await text('message'));
 await open(address);
 check('the new address: the password is asked', await until(on('login')), await text('message'));
 await login(pw);

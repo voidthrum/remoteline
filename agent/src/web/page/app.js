@@ -10,7 +10,7 @@ import { agreed, hex, message, oldNumber, owners } from './bind.js';
 const $ = (id) => document.getElementById(id);
 const say = (text) => { $('message').textContent = text; };
 const show = (id) => {
-  for (const s of ['home', 'wait', 'none', 'pair', 'check', 'login', 'in']) $(s).hidden = s !== id;
+  for (const s of ['home', 'wait', 'none', 'pair', 'check', 'join', 'login', 'in']) $(s).hidden = s !== id;
   $('back').hidden = !DIRECT || id === 'home';
   // (What they say is of the page on GitHub. At home in full.)
   for (const s of ['pitch', 'guide', 'links']) $(s).hidden = !DIRECT || id !== 'home';
@@ -293,17 +293,54 @@ let joining = null;
  *  nothing else: nobody has to be at the computer. Otherwise it refuses, and
  *  the way is a link made there. */
 const joinByPassword = async (link, mine) => {
+  // Not before the person has seen where this leads and said so: a link names
+  // whatever computer its maker likes, and that computer would hear the
+  // password. (The password alone gets nobody in: a device's key and a yes, or
+  // Tailscale's word, are needed too.)
+  $('joinAbout').textContent = t('Thiết bị này chưa được ghép với {0}. Nếu máy đó cho phép, có thể thêm nó bằng mật khẩu. Địa chỉ trong link:', link.name);
+  $('joinWhere').textContent = link.addresses.join(', ');
+  $('joinPrint').textContent = t('Dấu vân tay chứng chỉ: {0}', link.hashes[0].slice(0, 16).match(/../g).join(' '));
+  show('join');
+  await new Promise((go, back) => {
+    $('joinGo').addEventListener('click', go, { once: true, signal: touch.signal });
+    touch.signal.addEventListener('abort', () => back(new Stopped()), { once: true });
+  });
+  still(mine);
   const refused = () => begin(`${t('Trình duyệt này chưa được ghép với {0}. Ở máy đó, bấm “Cho máy khác điều khiển”.', link.name)} ${t('Nếu thiết bị này dùng cùng tài khoản Tailscale, ở máy đó có thể bật cho thêm thiết bị bằng mật khẩu.')}`);
   const w = await reach(link, mine);
   const { key, publicKey } = await newKey();
   still(mine);
-  const asked = await w.pairTailnet(browserName(), publicKey, link.hashes);
+  // Over this computer's Tailscale first; else by the device in control, which
+  // sees these digits and says yes.
+  let asked = await w.pairTailnet(browserName(), publicKey, link.hashes);
   still(mine);
+  let byDevice = false;
+  if (!asked || asked.error) {
+    asked = await w.pairAsk(browserName(), publicKey, link.hashes);
+    still(mine);
+    byDevice = true;
+  }
   // (The certificate it says is one the browser held it to: it is the one it connected to.)
   if (!asked || !link.hashes.includes(asked.cert)) { await refused(); return; }
   const both = await agreed({ publicKey, secret: '', certs: link.hashes }, asked, (theirs) => w.reveal(asked.request, theirs));
   still(mine);
   if (!both) { await refused(); return; }
+  if (byDevice) {
+    // The device in control is shown these digits: it says yes if they are the same.
+    $('number').textContent = both.number;
+    $('oldPairing').hidden = true;
+    $('agree').hidden = true;
+    $('agreeNote').hidden = true;
+    $('checkWait').hidden = false;
+    show('check');
+    let state = 'waiting';
+    for (const until = Date.now() + 120000; mine === turn && Date.now() < until && state === 'waiting';) {
+      await new Promise((r) => setTimeout(r, 1000));
+      still(mine);
+      state = (await w.status(asked.request).catch(() => null))?.state ?? 'waiting';
+    }
+    if (state !== 'approved') { await refused(); return; }
+  }
   joining = { w, key, request: asked.request, cert: asked.cert, bind: both.bind, link };
   me = { name: link.name };
   // (A link says whatever its maker wants: only the person knows whose it is.)
@@ -319,7 +356,7 @@ const join = async (password, mine) => {
     // Still waiting there: a wrong password, to try again. Otherwise the time ran out.
     const status = await w.status(request).catch(() => null);
     still(mine);
-    if (status?.state === 'waiting') { askPassword(WRONG()); $('password').select(); return; }
+    if (status?.state === 'waiting' || status?.state === 'approved') { askPassword(WRONG()); $('password').select(); return; }
     joining = null;
     await begin(t('Hết giờ, hoặc máy kia không cho thêm bằng mật khẩu nữa. Mở lại link để thử lại.'));
     return;

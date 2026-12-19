@@ -1,5 +1,6 @@
 // The picture, sound and input of a session.
 import * as input from './input.js';
+import { Admit } from './admit.js';
 import { Chat } from './chat.js';
 import { Files } from './files.js';
 import { KeysMenu } from './keysmenu.js';
@@ -87,6 +88,7 @@ export class Viewer {
     const on = (target, name, handler, options = {}) => target.addEventListener(name, handler, { signal: this.stop.signal, ...options });
     this.phone = new Phone(this, on);
     this.chat = new Chat(this, on, about.chat === true);
+    this.admit = new Admit(this, on);
     this.files = new Files(this, on, about.files);
     this.terminal = new Terminal(this, on, about.terminal);
     // (Back before it was closed: this connection says it.)
@@ -194,6 +196,8 @@ export class Viewer {
       this.chat.received(p.text);
     } else if (m.type === 'ChatSent') {
       this.chat.sent(p);
+    } else if (m.type === 'Admit') {
+      this.admit.received(p);
     } else if (m.type === 'File') {
       this.files.received(p);
     } else if (m.type === 'Terminal') {

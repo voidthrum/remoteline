@@ -54,6 +54,14 @@ Then copy the link "Copy link to new address" in the window (or run `remoteline 
 
 Tailscale has to say that the device is another one of yours: the same person, not tagged, not shared into your tailnet, and not a router for others. A computer that cannot ask Tailscale (anything but Linux for now) never accepts this. The password is still needed, and wrong ones are slowed down: five tries, then a wait of five minutes that doubles each time. Every device added this way appears in the log. A link only says where a computer is, so type the password only if you made the link yourself.
 
+### Letting a new device in from a device that is already in control
+
+This works on any system and with any network, not only Tailscale. It is off until you turn on "Let the device in control add a new one" in the settings, or run `remoteline approve on`. It can only be turned on while nobody is in control.
+
+Copy the link "Copy link to new address" and open it on the new device. Once the new device has asked, a box appears over the session of the device that is in control now (for example your phone), with the new device's name, its address and six digits. If the same six digits are on the new device's screen and you are holding it, press "Let in". The new device then types the computer's password. Without a device in control nobody can say yes, and a device that only looks never can.
+
+The yes alone adds nothing: the password is still needed, and so is the six-digit check. Every device added this way shows in `remoteline devices` and in the log, with the name of the device that said yes. This has not been tried against a real second device; the tests cover the agent, the page code and the window.
+
 ### A fingerprint in place of the password
 
 On the page on GitHub a device can be remembered for 30 days. Open RemoteLine on the controlled computer and, under that device, turn on "Fingerprint in place of the password". Then type the password on the device once with "Remember this device" ticked. The browser makes a passkey, and from then on you choose the computer and touch the sensor (or use the face or the screen lock).
