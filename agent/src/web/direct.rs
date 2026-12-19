@@ -263,18 +263,18 @@ async fn connection(connecting: quinn::Connecting, shared: Shared, ip: std::net:
     let Ok(Some((out, incoming, rest))) = tokio::time::timeout(HANDSHAKE_TIMEOUT, web_transport(&held.0)).await else { return };
     tokio::select! {
         _ = rest.ended() => {}
-        _ = talk(out, incoming, shared, ip, &known) => {}
+        _ = talk(out, incoming, shared, ip, held.0.local_ip(), &known) => {}
     }
 }
 
-async fn talk(mut out: SendStream, incoming: RecvStream, shared: Shared, ip: std::net::IpAddr, known: &Known) {
+async fn talk(mut out: SendStream, incoming: RecvStream, shared: Shared, ip: std::net::IpAddr, local: Option<std::net::IpAddr>, known: &Known) {
     let mut lines = Lines(BufReader::new(incoming));
     let until = Instant::now() + STAY;
     let mut signed_in = None;
     for _ in 0..REQUESTS {
         let left = until.saturating_duration_since(Instant::now()).min(QUIET);
         let Ok(Some(line)) = tokio::time::timeout(left, lines.next()).await else { return };
-        let (answer, token) = respond(&shared, ip, &line).await;
+        let (answer, token) = respond(&shared, ip, local, &line).await;
         if line_out(&mut out, &answer).await.is_err() {
             return;
         }
@@ -433,6 +433,12 @@ enum Ask {
     /// What a link gives; then the browser's number for this computer's.
     PairBegin { id: u32, secret: String, name: String, public_key: String },
     PairReveal { id: u32, request: String, nonce: String },
+    /// A browser of the person's own Tailscale asks to be added, with no link
+    /// and no secret (only when that is turned on here). `hashes`: the
+    /// certificates it holds this computer to, as its link names them.
+    PairTailnet { id: u32, name: String, public_key: String, hashes: Vec<String> },
+    /// Then, after `PairReveal`, the password: with it the device is added.
+    PairVouch { id: u32, request: String, password: String },
     /// Of a page of before 0.9.6: that pairing can be relayed.
     #[serde(alias = "pair")]
     PairOld { id: u32, #[serde(rename = "secret")] _secret: String, #[serde(rename = "name")] _name: String, #[serde(rename = "public_key")] _key: String },
@@ -478,8 +484,18 @@ enum Ask {
     },
 }
 
+/// Whether Tailscale says that `ip` is another device of the person who owns
+/// this computer, and that it came to this computer's own Tailscale address.
+/// Without the address it came to, or any doubt: no.
+async fn tailnet_peer(ip: std::net::IpAddr, local: Option<std::net::IpAddr>) -> bool {
+    match local {
+        Some(local) => super::net::over_vpn(ip, local).await,
+        None => false,
+    }
+}
+
 /// The answer, and with it the session's token and device once signed in.
-async fn respond(shared: &Shared, ip: std::net::IpAddr, line: &str) -> (String, Option<(String, String)>) {
+async fn respond(shared: &Shared, ip: std::net::IpAddr, local: Option<std::net::IpAddr>, line: &str) -> (String, Option<(String, String)>) {
     let access = &shared.web.access;
     let now = Instant::now();
     let Ok(ask) = serde_json::from_str::<Ask>(line) else { return (json!({ "error": "denied" }).to_string(), None) };
@@ -493,6 +509,23 @@ async fn respond(shared: &Shared, ip: std::net::IpAddr, line: &str) -> (String, 
             Ok(nonce) => (json!({ "id": id, "nonce": nonce }), None),
             Err(_) => (refused(id), None),
         },
+        // Whether Tailscale says the peer is the person's own other device is
+        // asked only when this is turned on (it asks Tailscale each time), and
+        // again with the password.
+        Ask::PairTailnet { id, name, public_key, hashes } => {
+            let vpn = access.tailnet_pairing() && tailnet_peer(ip, local).await;
+            match access.pair_tailnet(&name, &public_key, ip, vpn, &hashes, now) {
+                Ok((request, commitment)) => (json!({ "id": id, "request": request, "commitment": commitment, "cert": access.cert }), None),
+                Err(_) => (refused(id), None),
+            }
+        }
+        Ask::PairVouch { id, request, password } => {
+            let vpn = access.tailnet_pairing() && tailnet_peer(ip, local).await;
+            match access.pair_vouch(&request, &password, ip, vpn, now).await {
+                Ok(()) => (json!({ "id": id }), None),
+                Err(_) => (refused(id), None),
+            }
+        }
         Ask::PairOld { id, .. } => (refused(id), None),
         Ask::Status { id, request } => match access.pair_status(&request, now) {
             PairStatus::Waiting => (json!({ "id": id, "state": "waiting" }), None),
@@ -673,6 +706,23 @@ mod tests {
         assert!(matches!(hears(&mut s.inbound).await, Some(SignalingMessage::EndSession { .. })));
         page.gone().await;
         assert!(s.web.controller.device().is_none());
+    }
+
+    /// Where Tailscale does not say it is the person's own device (and in
+    /// this test there is none), the password alone does not add anything.
+    #[tokio::test]
+    async fn adding_over_tailscale_is_refused_where_tailscale_does_not_vouch() {
+        let s = site().await;
+        let mut page = s.page().await;
+        let b = Browser::new();
+        let begin = json!({ "op": "pair_tailnet", "id": 1, "name": "Chrome", "public_key": b.public(), "hashes": [s.web.access.cert.clone()] });
+        assert_eq!(page.ask(begin.clone()).await["error"], "denied", "off");
+        s.web.access.set_tailnet_pairing(true).unwrap();
+        assert_eq!(page.ask(begin).await["error"], "denied", "a connection from this very computer is nobody's own device");
+        assert_eq!(page.ask(json!({ "op": "pair_vouch", "id": 2, "request": "00".repeat(16), "password": PW })).await["error"], "denied");
+        assert!(s.web.access.devices().is_empty());
+        // Nothing else is let in with it.
+        assert_eq!(page.ask(json!({ "op": "pair_tailnet", "id": 3, "name": "x", "public_key": b.public() })).await["error"], "denied");
     }
 
     #[tokio::test]

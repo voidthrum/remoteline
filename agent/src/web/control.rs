@@ -61,6 +61,10 @@ pub enum Request {
     Clipboard { on: bool },
     /// Whether devices may have this computer wake others.
     WakeOthers { on: bool },
+    /// Whether a browser of the person's own Tailscale may be added with the
+    /// password alone (a link of this computer's address, no secret, nobody
+    /// asked here).
+    TailnetPairing { on: bool },
     /// A line of the chat, to the browser in control, if it is the one that
     /// `Status` named in `chat_with`.
     Chat { text: String, to: u64 },
@@ -185,6 +189,12 @@ pub fn answer(web: &Web, request: Request) -> Value {
             json!({ "error": "somebody is in control now: press Disconnect first" })
         }
         Request::WakeOthers { on } => done(wake_others(web, on)),
+        Request::TailnetPairing { on: true } if !super::net::tailnet_supported() => json!({ "error": "not on this system" }),
+        // More, only while nobody is in control: it would be them who does it.
+        Request::TailnetPairing { on: true } if web.controller.device().is_some() || web.terminal.is_open() => {
+            json!({ "error": "somebody is in control now: press Disconnect first" })
+        }
+        Request::TailnetPairing { on } => done(web.access.set_tailnet_pairing(on)),
         Request::Chat { text, to } => match super::chat::clean(&text) {
             None => json!({ "error": "nothing to send, or too long" }),
             Some(text) => {
@@ -240,7 +250,7 @@ pub fn answer(web: &Web, request: Request) -> Value {
             let controlled_by = holder.clone().map(|id| known.iter().find(|d| d.id == id).map(|d| d.name.clone()).unwrap_or(id));
             let devices: Vec<Value> = known.iter().map(|d| of_device(web, d, holder.as_deref())).collect();
             let addresses = web.addresses.lock().unwrap_or_else(|p| p.into_inner()).clone();
-            json!({ "log": true, "look_only": true, "files_supported": super::files::supported(), "files_dir": web.files.folder(), "wake_others": super::wol::supported().then(|| web.wol.is_on()), "watched": web.controller.watched(), "password": web.access.has_password(), "chat": web.chat.last(), "chat_with": web.controller.turn(), "clipboard": web.clipboard.load(std::sync::atomic::Ordering::Relaxed), "controlled_by": controlled_by, "notices": web.notices.waiting(now), "notices_of": web.notices.run, "controlled_from": web.controller.from().map(|ip| ip.to_string()), "addresses": addresses, "terminal_supported": super::shell::supported(), "terminal": web.terminal.status(web), "devices": devices, "pending": web.access.pending(now), "open": web.access.pairing_open(now) || web.access.link_open(now) })
+            json!({ "log": true, "look_only": true, "files_supported": super::files::supported(), "files_dir": web.files.folder(), "wake_others": super::wol::supported().then(|| web.wol.is_on()), "tailnet_pairing": super::net::tailnet_supported().then(|| web.access.tailnet_pairing()), "watched": web.controller.watched(), "password": web.access.has_password(), "chat": web.chat.last(), "chat_with": web.controller.turn(), "clipboard": web.clipboard.load(std::sync::atomic::Ordering::Relaxed), "controlled_by": controlled_by, "notices": web.notices.waiting(now), "notices_of": web.notices.run, "controlled_from": web.controller.from().map(|ip| ip.to_string()), "addresses": addresses, "terminal_supported": super::shell::supported(), "terminal": web.terminal.status(web), "devices": devices, "pending": web.access.pending(now), "open": web.access.pairing_open(now) || web.access.link_open(now) })
         },
     }
 }
@@ -446,6 +456,21 @@ mod tests {
             let kept = crate::pairing::load_config(&file).unwrap();
             assert_eq!((kept.allow_clipboard, kept.port), (on, 7000));
             assert_eq!(ask(Request::Status).await.unwrap()["clipboard"], on);
+        }
+        // Devices of the person's own Tailscale: on only while nobody is in control; off at once.
+        let tailnet = super::super::net::tailnet_supported();
+        assert_eq!(ask(Request::Status).await.unwrap()["tailnet_pairing"], tailnet.then_some(false).map_or(Value::Null, Value::from));
+        if tailnet {
+            let (tx, _rx) = tokio::sync::mpsc::unbounded_channel();
+            assert!(web.controller.enter("c", "d", "10.0.0.1".parse().unwrap()) && web.controller.claim("d", "c", &tx, None).is_ok());
+            assert!(ask(Request::TailnetPairing { on: true }).await.is_err() && !web.access.tailnet_pairing());
+            web.controller.leave("c");
+            ask(Request::TailnetPairing { on: true }).await.unwrap();
+            assert!(web.access.tailnet_pairing() && ask(Request::Status).await.unwrap()["tailnet_pairing"] == true);
+            assert!(web.controller.enter("c", "d", "10.0.0.1".parse().unwrap()) && web.controller.claim("d", "c", &tx, None).is_ok());
+            ask(Request::TailnetPairing { on: false }).await.unwrap();
+            assert!(!web.access.tailnet_pairing());
+            web.controller.leave("c");
         }
         assert_eq!(ask(Request::Status).await.unwrap()["wake_others"], super::super::wol::supported().then_some(false).map_or(Value::Null, Value::from));
         if super::super::wol::supported() {

@@ -22,6 +22,8 @@ const MAX_PASSWORD_BYTES: usize = 256;
 const PAIRING_OPEN: Duration = Duration::from_secs(120);
 /// How long the person here has to accept a device that gave the code.
 const PAIRING_ANSWER: Duration = Duration::from_secs(60);
+/// How long a browser of the person's own Tailscale has to type the password.
+const TAILNET_ANSWER: Duration = Duration::from_secs(120);
 /// A link has to get to the other browser first; nobody guesses 128 bits.
 const LINK_OPEN: Duration = Duration::from_secs(600);
 /// The one sign-in without the password, right after being let in.
@@ -134,13 +136,17 @@ struct Stored {
     /// In the file only: the devices that may only look.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     watchers: Vec<Device>,
+    /// Devices of the person's own Tailscale may be added with the password
+    /// alone (see `pair_tailnet`). Off until it is turned on here.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    tailnet: bool,
 }
 
 impl Stored {
     /// As it is in the file.
     fn apart(&self) -> Stored {
         let (watchers, devices) = self.devices.iter().cloned().partition(|d| d.view);
-        Stored { password_hash: self.password_hash.clone(), devices, watchers }
+        Stored { password_hash: self.password_hash.clone(), devices, watchers, tailnet: self.tailnet }
     }
 
     /// As it is in memory. A device in both lists may only look.
@@ -169,6 +175,9 @@ struct Waiting {
     until: Instant,
     /// Came by a link over the VPN.
     ticket: bool,
+    /// Came over the person's own Tailscale, and waits for the password, not
+    /// for a person here: the window never shows it (`pair_tailnet`).
+    tailnet: bool,
 }
 
 enum Pairing {
@@ -217,6 +226,9 @@ struct State {
     used_nonces: HashMap<String, u64>,
     addresses: HashMap<IpAddr, (u32, Instant)>,
     device_failures: HashMap<String, (u32, Instant)>,
+    /// Wrong passwords when adding a device over Tailscale, all together: no
+    /// device is there yet to count them for.
+    tailnet_wrong: (u32, Instant),
     /// What was taken back is not in the file yet.
     unsaved: bool,
 }
@@ -397,6 +409,7 @@ impl Access {
                 used_nonces: HashMap::new(),
                 addresses: HashMap::new(),
                 device_failures: HashMap::new(),
+                tailnet_wrong: (0, Instant::now()),
                 unsaved: false,
             }),
             hashing: tokio::sync::Semaphore::new(2),
@@ -578,7 +591,7 @@ impl Access {
 
     pub fn pending(&self, now: Instant) -> Option<Pending> {
         match &self.lock().pairing {
-            Pairing::Waiting(w) if now < w.until => Some(w.pending.clone()),
+            Pairing::Waiting(w) if now < w.until && !w.tailnet => Some(w.pending.clone()),
             _ => None,
         }
     }
@@ -594,7 +607,8 @@ impl Access {
     pub fn answer_as(&self, check: &str, accept: bool, view: bool, now: Instant) -> Result<(), String> {
         let mut state = self.lock();
         let waiting = match std::mem::replace(&mut state.pairing, Pairing::Closed) {
-            Pairing::Waiting(w) if now < w.until && w.pending.check == check => w,
+            // (Not one that waits for the password: nobody here can say yes to it.)
+            Pairing::Waiting(w) if now < w.until && !w.tailnet && w.pending.check == check => w,
             other => {
                 state.pairing = other;
                 return Err("no such device is waiting".into());
@@ -750,7 +764,138 @@ impl Access {
 
     /// For the person here: also pairing by link.
     pub fn link_open(&self, now: Instant) -> bool {
-        matches!(&self.lock().pairing, Pairing::Link { until, .. } | Pairing::Direct { until, .. } | Pairing::Committed { waiting: Waiting { until, .. }, .. } if now < *until)
+        match &self.lock().pairing {
+            Pairing::Link { until, .. } | Pairing::Direct { until, .. } => now < *until,
+            Pairing::Committed { waiting, .. } => now < waiting.until && !waiting.tailnet,
+            _ => false,
+        }
+    }
+
+    /// Whether devices of the person's own Tailscale may be added with the
+    /// password alone.
+    pub fn tailnet_pairing(&self) -> bool {
+        self.lock().stored.tailnet
+    }
+
+    /// Turns that on or off. Off holds also when it cannot be written, and
+    /// ends what waits for it; on does not.
+    pub fn set_tailnet_pairing(&self, on: bool) -> Result<(), String> {
+        let mut state = self.lock();
+        let old = std::mem::replace(&mut state.stored.tailnet, on);
+        if !on && matches!(&state.pairing, Pairing::Committed { waiting, .. } | Pairing::Waiting(waiting) if waiting.tailnet) {
+            state.pairing = Pairing::Closed;
+        }
+        let saved = self.save(&state.stored);
+        if saved.is_err() && on {
+            state.stored.tailnet = old;
+        } else {
+            state.unsaved = saved.is_err();
+            if old != on {
+                self.log.put(super::log::Entry { what: "allowed".into(), detail: format!("tailnet {}", if on { "on" } else { "off" }), ..Default::default() });
+            }
+        }
+        saved
+    }
+
+    /// A browser of the person's own Tailscale asks to be added, with no link
+    /// and no secret: its request's id, and what this computer commits to (as
+    /// for `pair_begin`, with a secret that is empty). `vpn`: Tailscale says
+    /// the peer is another device of the person who owns this one
+    /// (`net::over_vpn`). Nobody here is asked: it is the password that lets it
+    /// in (`pair_vouch`), and the person here finds it in the log.
+    pub fn pair_tailnet(&self, name: &str, public_key: &str, ip: IpAddr, vpn: bool, certs: &[String], now: Instant) -> Result<(String, String), Denied> {
+        let point = unhex(public_key).filter(|k| k.len() == 65 && k[0] == 4).ok_or(Denied)?;
+        let public_key = hex(&point);
+        let mut state = self.lock();
+        if !state.stored.tailnet || !vpn || Self::address_locked(&state, ip, now) {
+            return Err(Denied);
+        }
+        // The certificates the browser holds this computer to, which include
+        // the one it has (the browser has checked that already).
+        if certs.is_empty() || certs.len() > 16 || !certs.iter().any(|c| *c == self.cert) {
+            return Err(Denied);
+        }
+        if state.stored.password_hash.is_none() || state.stored.devices.len() >= MAX_DEVICES || state.stored.devices.iter().any(|d| d.public_key == public_key) {
+            return Err(Denied);
+        }
+        // Never over a pairing the person here has under way.
+        let free = match &state.pairing {
+            Pairing::Closed => true,
+            Pairing::Open { until, .. } | Pairing::Link { until, .. } | Pairing::Direct { until, .. } => now >= *until,
+            Pairing::Committed { waiting, .. } | Pairing::Waiting(waiting) => now >= waiting.until || waiting.tailnet,
+        };
+        if !free {
+            return Err(Denied);
+        }
+        let mut waiting = self.waits(public_key.clone(), name, ip, false, now);
+        waiting.tailnet = true;
+        waiting.until = now + TAILNET_ANSWER;
+        let (request, nonce) = (waiting.request.clone(), hex(&random::<32>()));
+        let transcript = transcript(&public_key, "", &self.cert, certs, "{theirs}", &nonce);
+        let told = commitment(&request, &nonce);
+        state.pairing = Pairing::Committed { waiting, transcript, nonce };
+        Ok((request, told))
+    }
+
+    /// The password of a browser that was let ask by `pair_tailnet` and heard
+    /// this computer's number: with it the device is added, and signs in with
+    /// the password as any other (there is no ticket).
+    pub async fn pair_vouch(&self, request: &str, password: &str, ip: IpAddr, vpn: bool, now: Instant) -> Result<(), Denied> {
+        if password.len() > MAX_PASSWORD_BYTES {
+            return Err(Denied);
+        }
+        let hash = {
+            let mut state = self.lock();
+            if !vpn || !state.stored.tailnet || Self::address_locked(&state, ip, now) {
+                return Err(Denied);
+            }
+            if !matches!(&state.pairing, Pairing::Waiting(w) if w.tailnet && now < w.until && same(w.request.as_bytes(), request.as_bytes())) {
+                return Err(Denied);
+            }
+            // After every five wrong it waits, twice as long each time.
+            let (wrong, at) = state.tailnet_wrong;
+            let rounds = wrong / DEVICE_TRIES;
+            let wait = DEVICE_LOCK.saturating_mul(1 << rounds.saturating_sub(1).min(16)).min(DEVICE_LOCK_MAX);
+            if wrong > 0 && wrong % DEVICE_TRIES == 0 && now.duration_since(at) < wait {
+                return Err(Denied);
+            }
+            // Counted in advance: tries sent at once count too.
+            state.tailnet_wrong = (wrong.saturating_add(1), now);
+            state.stored.password_hash.clone().ok_or(Denied)?
+        };
+        if !self.password_ok(hash.clone(), password).await {
+            warn!("Web: wrong password when adding a device over Tailscale, from {ip}");
+            let mut state = self.lock();
+            Self::address_failed(&mut state, ip, now);
+            drop(state);
+            self.log.often(super::log::Entry { what: "stranger".into(), address: ip.to_canonical().to_string(), detail: "tailnet".into(), ..Default::default() });
+            return Err(Denied);
+        }
+        let mut state = self.lock();
+        // Turned off, or the password changed, while it was checked.
+        if !state.stored.tailnet || state.stored.password_hash.as_deref() != Some(&hash) {
+            return Err(Denied);
+        }
+        let waiting = match std::mem::replace(&mut state.pairing, Pairing::Closed) {
+            Pairing::Waiting(w) if w.tailnet && now < w.until && same(w.request.as_bytes(), request.as_bytes()) => w,
+            other => {
+                state.pairing = other;
+                return Err(Denied);
+            }
+        };
+        state.tailnet_wrong = (0, now);
+        let device = waiting.device;
+        state.stored.devices.push(device.clone());
+        if let Err(e) = self.save(&state.stored) {
+            state.stored.devices.pop();
+            warn!("Web: a device could not be added: {e}");
+            state.answered = Some((waiting.request, PairStatus::Refused));
+            return Err(Denied);
+        }
+        info!("Web: device {:?} ({}) paired over Tailscale", device.name, device.id);
+        self.log.put(super::log::Entry { address: waiting.pending.address.clone(), detail: "tailnet".into(), ..Self::entry("paired", &device) });
+        state.answered = Some((waiting.request, PairStatus::Accepted { device: device.id, cert: self.cert.clone(), ticket: false }));
+        Ok(())
     }
 
     /// A browser that opened the link: (request id, check number). `local`:
@@ -809,7 +954,7 @@ impl Access {
             outs: 0,
         };
         let pending = Pending { name: device.name.clone(), address: ip.to_canonical().to_string(), check: String::new() };
-        Waiting { request: hex(&random::<16>()), device, pending, until: now + PAIRING_ANSWER, ticket }
+        Waiting { request: hex(&random::<16>()), device, pending, until: now + PAIRING_ANSWER, ticket, tailnet: false }
     }
 
     /// A browser gives the code and the password: (request id, check number).
@@ -1308,6 +1453,152 @@ pub(crate) mod tests {
         let PairStatus::Accepted { device, .. } = a.pair_status(&request, now) else { panic!() };
         b.id = device;
         b
+    }
+
+    fn certs() -> Vec<String> {
+        vec!["ab".repeat(32), "cc".repeat(32)]
+    }
+
+    /// A browser of the person's own Tailscale that asks to be added: the
+    /// request, and what it binds the device by.
+    fn asks(b: &Browser, a: &Access, vpn: bool, now: Instant) -> Result<(String, String, String), Denied> {
+        let (request, told) = a.pair_tailnet("Chrome", &b.public(), ip(), vpn, &certs(), now)?;
+        let theirs = hex(&random::<32>());
+        let ours = a.pair_reveal(&request, &theirs, now)?;
+        assert_eq!(commitment(&request, &ours), told, "what it committed to");
+        let t = transcript(&b.public(), "", &a.cert, &certs(), &theirs, &ours);
+        Ok((request, binding(&t), six_digits(&t)))
+    }
+
+    /// What this computer works out for a browser that asks over Tailscale
+    /// (a secret that is empty) is what the page works out: the numbers below
+    /// were made with the page's own formulas (page/bind.js, in node).
+    #[test]
+    fn the_page_and_this_computer_work_out_the_same_without_a_secret() {
+        let t = transcript("04aa", "", &"ab".repeat(32), &certs(), &"11".repeat(32), &"22".repeat(32));
+        assert_eq!(six_digits(&t), "575260");
+        assert_eq!(binding(&t), "e37c009f571a75b68cb46a2d1517ce63451dd76f510d040c4347949a8e780c03");
+    }
+
+    /// Devices of the person's own Tailscale are added with the password
+    /// alone, and only when that was turned on here.
+    #[tokio::test]
+    async fn a_device_of_my_tailscale_needs_the_switch_the_tailnet_and_the_password() {
+        let a = access();
+        let now = Instant::now();
+        let mut b = Browser::new();
+        // Off until it is turned on here.
+        assert!(!a.tailnet_pairing() && asks(&b, &a, true, now).is_err());
+        a.set_tailnet_pairing(true).unwrap();
+        // Tailscale does not say it is the person's own device.
+        assert!(asks(&b, &a, false, now).is_err());
+        // The browser names certificates that are not this computer's.
+        assert!(a.pair_tailnet("Chrome", &b.public(), ip(), true, &["cc".repeat(32)], now).is_err());
+        assert!(a.pair_tailnet("Chrome", &b.public(), ip(), true, &[], now).is_err());
+        let (request, bind, digits) = asks(&b, &a, true, now).unwrap();
+        // Nobody here is asked, and nobody here can say yes to it.
+        assert!(a.pending(now).is_none() && !a.link_open(now) && !a.pairing_open(now));
+        assert!(a.answer(&digits, true, now).is_err() && a.devices().is_empty());
+        assert_eq!(a.pair_status(&request, now), PairStatus::Waiting);
+        // A wrong password adds nothing; a right one does, from the same request only.
+        assert!(a.pair_vouch(&request, "not-the-password", ip(), true, now).await.is_err());
+        assert!(a.devices().is_empty());
+        assert!(a.pair_vouch("00".repeat(16).as_str(), PW, ip(), true, now).await.is_err());
+        assert!(a.pair_vouch(&request, PW, ip(), false, now).await.is_err(), "also needs Tailscale's word at this step");
+        a.pair_vouch(&request, PW, ip(), true, now).await.unwrap();
+        let PairStatus::Accepted { device, ticket, .. } = a.pair_status(&request, now) else { panic!() };
+        // No ticket: it signs in with the password, as any device.
+        assert!(!ticket && a.devices().len() == 1 && a.known(&device));
+        (b.id, b.bind) = (device, bind);
+        assert!(b.login(&a, "not-the-password", Instant::now()).await.is_err());
+        assert!(b.login(&a, PW, Instant::now()).await.is_ok());
+        // Used up: the same request adds no second device.
+        assert!(a.pair_vouch(&request, PW, ip(), true, now).await.is_err() && a.devices().len() == 1);
+    }
+
+    #[tokio::test]
+    async fn adding_over_tailscale_ends_with_the_switch_and_keeps_out_what_else_is_open() {
+        let a = access();
+        let now = Instant::now();
+        a.set_tailnet_pairing(true).unwrap();
+        let b = Browser::new();
+        let (request, ..) = asks(&b, &a, true, now).unwrap();
+        a.set_tailnet_pairing(false).unwrap();
+        assert!(a.pair_vouch(&request, PW, ip(), true, now).await.is_err() && a.devices().is_empty());
+        // Turned off while it waits for the password: nothing is left of it.
+        a.set_tailnet_pairing(true).unwrap();
+        assert!(a.pair_vouch(&request, PW, ip(), true, now).await.is_err());
+        // A pairing the person here opened is not taken over by it.
+        let (request, ..) = asks(&b, &a, true, now).unwrap();
+        let _code = a.open_pairing(now).unwrap();
+        assert!(a.pair_vouch(&request, PW, ip(), true, now).await.is_err());
+        assert!(asks(&Browser::new(), &a, true, now).is_err());
+        // Nor one that waits for the person here to say yes.
+        a.close_pairing();
+        let code = a.open_pairing(now).unwrap();
+        let person = Browser::new();
+        let (waits, check) = a.pair(&code, PW, "Phone", &person.public(), ip(), now).await.unwrap();
+        assert!(asks(&Browser::new(), &a, true, now).is_err() && a.pending(now).is_some());
+        assert_eq!(a.pair_status(&waits, now), PairStatus::Waiting);
+        a.answer(&check, false, now).unwrap();
+        // The same key twice is the same device.
+        a.close_pairing();
+        let (request, ..) = asks(&b, &a, true, now).unwrap();
+        a.pair_vouch(&request, PW, ip(), true, now).await.unwrap();
+        assert!(asks(&b, &a, true, now).is_err());
+        // It runs out.
+        let c = Browser::new();
+        let (request, ..) = asks(&c, &a, true, now).unwrap();
+        assert!(a.pair_vouch(&request, PW, ip(), true, now + TAILNET_ANSWER).await.is_err());
+    }
+
+    /// Whoever is on the tailnet and guesses: five tries, then it waits, longer each time.
+    #[tokio::test]
+    async fn guessing_the_password_over_tailscale_is_slowed_down() {
+        let a = access();
+        let mut now = Instant::now();
+        a.set_tailnet_pairing(true).unwrap();
+        let b = Browser::new();
+        let (request, ..) = asks(&b, &a, true, now).unwrap();
+        // Several addresses: the count is of all together.
+        for n in 0..DEVICE_TRIES {
+            let from: IpAddr = format!("192.168.1.{}", 30 + n).parse().unwrap();
+            assert!(a.pair_vouch(&request, "wrong", from, true, now).await.is_err());
+        }
+        assert!(a.pair_vouch(&request, PW, ip(), true, now).await.is_err() && a.devices().is_empty(), "the right one waits too");
+        // (The request ran out meanwhile, the count did not.)
+        now += DEVICE_LOCK;
+        assert!(a.pair_vouch(&request, PW, ip(), true, now).await.is_err());
+        let (request, ..) = asks(&b, &a, true, now).unwrap();
+        a.pair_vouch(&request, PW, ip(), true, now).await.unwrap();
+        assert_eq!(a.devices().len(), 1);
+    }
+
+    #[test]
+    fn the_switch_for_tailscale_is_kept_and_a_file_before_it_has_it_off() {
+        let dir = std::env::temp_dir().join(format!("remoteline-tailnet-{}", crate::pairing::to_hex(&random::<6>())));
+        std::fs::create_dir(&dir).unwrap();
+        let file = dir.join("web_access.json");
+        let a = Access::open(Some(file.clone()), "ab".repeat(32)).unwrap();
+        a.set_password(PW).unwrap();
+        assert!(!std::fs::read_to_string(&file).unwrap().contains("tailnet"));
+        a.set_tailnet_pairing(true).unwrap();
+        assert!(Access::open(Some(file.clone()), "ab".repeat(32)).unwrap().tailnet_pairing());
+        a.set_tailnet_pairing(false).unwrap();
+        assert!(!Access::open(Some(file.clone()), "ab".repeat(32)).unwrap().tailnet_pairing());
+        // More does not hold when it cannot be written; less does.
+        a.set_tailnet_pairing(true).unwrap();
+        let away = dir.with_extension("away");
+        std::fs::rename(&dir, &away).unwrap();
+        assert!(a.set_tailnet_pairing(false).is_err() && !a.tailnet_pairing());
+        a.save_again();
+        std::fs::rename(&away, &dir).unwrap();
+        a.save_again();
+        assert!(!Access::open(Some(file.clone()), "ab".repeat(32)).unwrap().tailnet_pairing());
+        std::fs::remove_dir_all(&dir).unwrap();
+        // More, when it cannot be written, is refused and stays off.
+        let b = Access::open(Some(file), "ab".repeat(32)).unwrap();
+        assert!(b.set_tailnet_pairing(true).is_err() && !b.tailnet_pairing());
     }
 
     /// What was done is in the log, and no secret is.

@@ -134,6 +134,12 @@ enum Command {
     },
     /// A link for paired browsers, after this computer's address changed
     Address,
+    /// Let a browser of your own Tailscale be added with the password alone:
+    /// on or off (Linux; only while nobody is in control)
+    Tailnet {
+        /// on or off
+        value: String,
+    },
     /// The devices that may connect
     Devices,
     /// What happened here: who signed in, was in control, and how long
@@ -290,6 +296,7 @@ async fn main_async(args: Args) -> Result<(), Box<dyn std::error::Error + Send +
         Some(Command::Status) => return cli::status(&config_path).await,
         Some(Command::Pair { trust_network, code, link, view }) => return cli::pair(&config_path, *trust_network, *code, *link, *view),
         Some(Command::Address) => return cli::address(&config_path),
+        Some(Command::Tailnet { value }) => return cli::tailnet(&config_path, value),
         Some(Command::Devices) => return cli::devices(&config_path),
         Some(Command::Log { device }) => return cli::log(&config_path, device.as_deref()),
         Some(Command::Revoke { id }) => return cli::revoke(&config_path, id),

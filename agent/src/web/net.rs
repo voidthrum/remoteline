@@ -145,6 +145,12 @@ async fn whois(_ip: IpAddr) -> Option<serde_json::Value> {
     None
 }
 
+/// Whether this system can ask Tailscale who a peer is: nothing that needs it
+/// (adding a device with the password alone) works where it cannot.
+pub fn tailnet_supported() -> bool {
+    cfg!(target_os = "linux")
+}
+
 async fn interfaces() -> Vec<(String, IpAddr)> {
     let net = webrtc_util::vnet::net::Net::new(None);
     let interfaces = net.get_interfaces().await;

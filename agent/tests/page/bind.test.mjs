@@ -24,6 +24,19 @@ test('both sides work out the same', async () => {
   assert.match(c.told, /^[0-9a-f]{64}$/);
 });
 
+test('with no secret, as a computer of one\'s own Tailscale is asked', async () => {
+  const c = computer('04aa', '', ['x', 'y']);
+  const both = await agreed({ publicKey: '04aa', secret: '', certs: ['x', 'y'] }, c, c.tell);
+  assert.deepEqual(both, { number: c.number(), bind: c.bind() });
+  // (access.rs checks the same numbers for the same input.)
+  const fixed = { request: 'r'.repeat(32), cert: CERT, commitment: sha(`pholink commit v1\n${'r'.repeat(32)}\n${'22'.repeat(32)}`) };
+  const real = crypto.getRandomValues;
+  crypto.getRandomValues = (a) => a.fill(0x11);
+  try {
+    assert.deepEqual(await agreed({ publicKey: '04aa', secret: '', certs: [CERT, 'cc'.repeat(32)] }, fixed, async () => '22'.repeat(32)), { number: '575260', bind: 'e37c009f571a75b68cb46a2d1517ce63451dd76f510d040c4347949a8e780c03' });
+  } finally { crypto.getRandomValues = real; }
+});
+
 test('whoever is in between is seen', async () => {
   for (const [key, certs, cert] of [['04bb', ['x'], CERT], ['04aa', ['evil'], CERT], ['04aa', ['x', 'evil'], CERT], ['04aa', ['x'], 'cd'.repeat(32)]]) {
     const c = computer(key, 'cd', certs, cert);

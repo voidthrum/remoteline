@@ -263,7 +263,7 @@ const newAddress = async (link, mine) => {
   const found = owners(await all(), link.hashes);
   still(mine);
   const unknown = () => begin(t('Trình duyệt này chưa được ghép với {0}. Ở máy đó, bấm “Cho máy khác điều khiển”.', link.name));
-  if (!found.length) { await unknown(); return; }
+  if (!found.length) { await joinByPassword(link, mine); return; }
   // Whoever answers has one of the link's certificates (the browser checks
   // it). Several here may say they have it: the one it knows is the one, and
   // what it does not know is nobody's reason to delete anything.
@@ -283,10 +283,70 @@ const newAddress = async (link, mine) => {
   await unknown();
 };
 
+/** What a browser that was let ask to be added by the password alone waits
+ *  with: {w, key, request, cert, bind, link}. */
+let joining = null;
+
+/** A link of a computer's address, in a browser that is not paired with it.
+ *  If that computer was told to add the devices of its owner's own Tailscale
+ *  with the password alone, and this is one, it asks for the password and
+ *  nothing else: nobody has to be at the computer. Otherwise it refuses, and
+ *  the way is a link made there. */
+const joinByPassword = async (link, mine) => {
+  const refused = () => begin(`${t('Trình duyệt này chưa được ghép với {0}. Ở máy đó, bấm “Cho máy khác điều khiển”.', link.name)} ${t('Nếu thiết bị này dùng cùng tài khoản Tailscale, ở máy đó có thể bật cho thêm thiết bị bằng mật khẩu.')}`);
+  const w = await reach(link, mine);
+  const { key, publicKey } = await newKey();
+  still(mine);
+  const asked = await w.pairTailnet(browserName(), publicKey, link.hashes);
+  still(mine);
+  // (The certificate it says is one the browser held it to: it is the one it connected to.)
+  if (!asked || !link.hashes.includes(asked.cert)) { await refused(); return; }
+  const both = await agreed({ publicKey, secret: '', certs: link.hashes }, asked, (theirs) => w.reveal(asked.request, theirs));
+  still(mine);
+  if (!both) { await refused(); return; }
+  joining = { w, key, request: asked.request, cert: asked.cert, bind: both.bind, link };
+  me = { name: link.name };
+  // (A link says whatever its maker wants: only the person knows whose it is.)
+  askPassword(`${t('Thêm thiết bị này vào {0}: nhập mật khẩu của máy đó.', link.name)} ${t('Chỉ nhập nếu chính bạn đã tạo link này ở máy đó.')}`);
+};
+
+/** The password of the computer it asked: added, and signed in. */
+const join = async (password, mine) => {
+  const { w, key, request, cert, bind, link } = joining;
+  const added = await w.vouch(request, password);
+  still(mine);
+  if (!added) {
+    // Still waiting there: a wrong password, to try again. Otherwise the time ran out.
+    const status = await w.status(request).catch(() => null);
+    still(mine);
+    if (status?.state === 'waiting') { askPassword(WRONG()); $('password').select(); return; }
+    joining = null;
+    await begin(t('Hết giờ, hoặc máy kia không cho thêm bằng mật khẩu nữa. Mở lại link để thử lại.'));
+    return;
+  }
+  const status = await w.status(request);
+  still(mine);
+  if (status?.state !== 'accepted') { joining = null; await begin(t('Máy kia đã từ chối, hoặc hết giờ.')); return; }
+  const who = { id: status.device, cert, key, bind };
+  const others = (await all()).filter((m) => !same(m, link));
+  still(mine);
+  const name = others.some((m) => m.name === link.name) ? `${link.name} (${link.addresses[0]})` : link.name;
+  Object.assign(who, { place: crypto.randomUUID(), name, addresses: link.addresses, port: link.port, hashes: link.hashes });
+  for (const old of await all()) if (same(old, link)) await forget(old);
+  await keep(who);
+  still(mine);
+  me = who;
+  joining = null;
+  const about = await signIn(w, who, { password }, mine);
+  still(mine);
+  if (about) { $('password').value = ''; await entered(w, who, about, mine); } else askPassword(WRONG());
+};
+
 /** Where one starts: the computers here, or this computer's sign-in. */
 const begin = async (text = '', gone = null) => {
   const mine = turn;
   waking = null;
+  joining = null;
   if (DIRECT) {
     way?.close();
     way = null;
@@ -388,6 +448,7 @@ $('login').addEventListener('submit', (e) => {
   e.preventDefault();
   run(async (mine) => {
     say('');
+    if (joining) { await join($('password').value, mine); return; }
     const w = way;
     const who = me;
     const password = $('password').value;

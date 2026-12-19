@@ -192,6 +192,12 @@ export class Direct {
   /** `version`: what the link says (a computer before 0.9.6: nothing). */
   pairLink(secret, name, key, version) { return this.ask(version === 2 ? 'pair_begin' : 'pair', { secret, name, public_key: key }); }
   reveal(request, nonce) { return this.ask('pair_reveal', { request, nonce }).then((r) => r?.nonce); }
+  /** Asks to be added with no link and no secret (a computer that was told to
+   *  accept that from this device's Tailscale); then `reveal`, then `vouch`.
+   *  `hashes`: the certificates the link names. */
+  pairTailnet(name, key, hashes) { return this.ask('pair_tailnet', { name, public_key: key, hashes }); }
+  /** The password of that computer, for the device that asked: true when it was added. */
+  vouch(request, password) { return this.ask('pair_vouch', { request, password }).then((r) => !!r && !r.error); }
   status(request) { return this.ask('status', { request }); }
   /** `passkey`: what this device may do there with one (an older RemoteLine
    *  knows none). */

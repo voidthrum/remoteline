@@ -458,6 +458,15 @@ TestCase {
         compare(JSON.stringify(last()), JSON.stringify({ cmd: "wake_others", on: true }));
         verify(!button("wakeOthersOn").checked, "what the agent says");
         bridge.answer("wake_others", { ok: true });
+        // Adding my own Tailscale's devices with the password: only where the agent can.
+        for (const none of [undefined, null]) { ready({ devices: [act], tailnet_pairing: none }); verify(!button("tailnetPairing").visible) }
+        ready({ devices: [act], tailnet_pairing: false });
+        tryVerify(() => button("tailnetPairing").visible && !button("tailnetPairingOn").checked);
+        button("tailnetPairingOn").checked = true;
+        button("tailnetPairingOn").toggled();
+        compare(JSON.stringify(last()), JSON.stringify({ cmd: "tailnet_pairing", on: true }));
+        verify(!button("tailnetPairingOn").checked, "what the agent says");
+        bridge.answer("tailnet_pairing", { ok: true });
         // Not left behind.
         window.settingsOpen = false;
         ready({ devices: [act], look_only: true });

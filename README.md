@@ -46,6 +46,14 @@ After that, open [voidthrum.github.io/remoteline](https://voidthrum.github.io/re
 
 <img src="docs/images/9-computers.png" width="220" alt="The list of computers"> <img src="docs/images/10-password.png" width="220" alt="The page asks for the password">
 
+### Adding a device of your own Tailscale without going to the computer (Linux)
+
+When you are away from the computer you want to control, nobody can click "Allow" there. For a device on your own Tailscale account there is a shorter way. It is off until you turn it on in the settings ("Add my Tailscale devices with the password"), or with `remoteline tailnet on`, while nobody is in control.
+
+Then copy the link "Copy link to new address" in the window (or run `remoteline address`) and open it on the new device. The link holds no secret, so you can keep it in a note or send it anywhere. The page asks for the computer's password and adds the device. Nobody has to be at the computer, and nothing is compared.
+
+Tailscale has to say that the device is another one of yours: the same person, not tagged, not shared into your tailnet, and not a router for others. A computer that cannot ask Tailscale (anything but Linux for now) never accepts this. The password is still needed, and wrong ones are slowed down: five tries, then a wait of five minutes that doubles each time. Every device added this way appears in the log. A link only says where a computer is, so type the password only if you made the link yourself.
+
 ### A fingerprint in place of the password
 
 On the page on GitHub a device can be remembered for 30 days. Open RemoteLine on the controlled computer and, under that device, turn on "Fingerprint in place of the password". Then type the password on the device once with "Remember this device" ticked. The browser makes a passkey, and from then on you choose the computer and touch the sensor (or use the face or the screen lock).

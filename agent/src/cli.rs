@@ -139,6 +139,24 @@ pub fn address(config_path: &str) -> Res<()> {
     Ok(())
 }
 
+/// `remoteline tailnet on|off`.
+pub fn tailnet(config_path: &str, value: &str) -> Res<()> {
+    let on = match value.trim().to_ascii_lowercase().as_str() {
+        "on" => true,
+        "off" => false,
+        _ => return Err("on or off".into()),
+    };
+    ask(config_path, Request::TailnetPairing { on })?;
+    if on {
+        println!("On. A browser of your own Tailscale can now be added with the password alone:");
+        println!("run `remoteline address`, open that link there, and type the password. Nobody has to be at this computer.");
+        println!("Turn it off with `remoteline tailnet off`; every device that is added shows in `remoteline devices` and `remoteline log`.");
+    } else {
+        println!("Off. A device is added again only by a link and a person here.");
+    }
+    Ok(())
+}
+
 /// `remoteline devices`.
 pub fn devices(config_path: &str) -> Res<()> {
     let answer = ask(config_path, Request::Devices)?;

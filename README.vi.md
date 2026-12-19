@@ -46,6 +46,14 @@ Sau đó, mở [voidthrum.github.io/remoteline](https://voidthrum.github.io/remo
 
 <img src="docs/images/9-computers.png" width="220" alt="Danh sách máy"> <img src="docs/images/10-password.png" width="220" alt="Trang hỏi mật khẩu">
 
+### Thêm thiết bị Tailscale của bạn mà không cần ra máy (Linux)
+
+Khi bạn ở xa máy muốn điều khiển, không ai bấm "Cho phép" ở đó được. Với thiết bị cùng tài khoản Tailscale của bạn có cách ngắn hơn. Cách này tắt sẵn; bạn bật trong cài đặt ("Thêm thiết bị Tailscale của tôi chỉ bằng mật khẩu") hoặc bằng `remoteline tailnet on`, lúc không ai đang điều khiển.
+
+Sau đó bấm "Copy link địa chỉ mới" trong cửa sổ (hoặc chạy `remoteline address`) rồi mở link đó trên thiết bị mới. Link không chứa bí mật, nên bạn để trong ghi chú hay gửi đâu cũng được. Trang hỏi mật khẩu của máy rồi thêm thiết bị. Không cần ai ở máy, và không phải so số.
+
+Tailscale phải xác nhận đó là thiết bị khác của chính bạn: cùng một người, không gắn tag, không phải thiết bị được chia sẻ vào tailnet, không phải máy định tuyến cho người khác. Máy không hỏi được Tailscale (hiện là mọi hệ điều hành trừ Linux) không bao giờ nhận cách này. Mật khẩu vẫn bắt buộc, và nhập sai bị làm chậm: năm lần, rồi chờ năm phút, mỗi lần sau gấp đôi. Mỗi thiết bị được thêm theo cách này có trong nhật ký. Link chỉ nói máy ở đâu, nên chỉ nhập mật khẩu nếu chính bạn tạo link đó.
+
 ### Vân tay thay mật khẩu
 
 Trên trang ở GitHub, một thiết bị có thể được nhớ trong 30 ngày. Mở RemoteLine trên máy được điều khiển, ở thiết bị đó bật "Vân tay thay mật khẩu". Rồi trên thiết bị, nhập mật khẩu một lần và chọn "Nhớ thiết bị này". Trình duyệt tạo một passkey, và từ đó bạn chỉ chọn máy rồi chạm cảm biến (hoặc dùng khuôn mặt hay khóa màn hình).
