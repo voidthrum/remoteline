@@ -870,7 +870,9 @@ impl Access {
         match &state.pairing {
             Pairing::Closed => true,
             Pairing::Open { until, .. } | Pairing::Link { until, .. } | Pairing::Direct { until, .. } => now >= *until,
-            Pairing::Committed { waiting, .. } | Pairing::Waiting(waiting) => now >= waiting.until || waiting.by_password(),
+            // (One that waits for Tailscale may be replaced; one a device in control is
+            // looking at may not: its yes is for that request.)
+            Pairing::Committed { waiting, .. } | Pairing::Waiting(waiting) => now >= waiting.until || waiting.tailnet,
         }
     }
 
@@ -919,6 +921,10 @@ impl Access {
         if !Self::slot_free(&state, now) {
             return Err(Denied);
         }
+        // Each ask counts against its address, whatever becomes of it: nobody
+        // is signed in here, and each one puts a box in front of the device in
+        // control.
+        Self::address_failed(&mut state, ip, now);
         let mut waiting = self.waits(public_key.clone(), name, ip, false, now);
         waiting.asking = true;
         waiting.until = now + ASK_ANSWER;
@@ -1605,7 +1611,10 @@ pub(crate) mod tests {
     /// A browser with no link asks the device in control to let it in: the
     /// request, what it binds the device by, and the digits both show.
     fn asks_in_control(b: &Browser, a: &Access, now: Instant) -> Result<(String, String, String), Denied> {
-        let (request, told) = a.pair_ask("Laptop", &b.public(), ip(), &certs(), now)?;
+        // (Each from an address of its own: an address may ask only so often.)
+        static NEXT: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(1);
+        let from = IpAddr::from([10, 7, 0, NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed)]);
+        let (request, told) = a.pair_ask("Laptop", &b.public(), from, &certs(), now)?;
         let theirs = hex(&random::<32>());
         let ours = a.pair_reveal(&request, &theirs, now)?;
         assert_eq!(commitment(&request, &ours), told, "what it committed to");
@@ -1670,20 +1679,38 @@ pub(crate) mod tests {
         assert!(a.pair_vouch(&request, PW, ip(), false, now).await.is_err(), "it ended with the switch");
         // Nobody said yes in time, or the password came too late.
         let (request, ..) = asks_in_control(&b, &a, now).unwrap();
+        // One a device in control is looking at is not replaced by another ask, whoever makes it.
+        assert!(asks_in_control(&b, &a, now).is_err() && a.asking(now).unwrap().0 == request);
         assert!(a.approve_asked(&request, true, "Phone", now + ASK_ANSWER).is_err());
-        let (request, ..) = asks_in_control(&b, &a, now).unwrap();
-        a.approve_asked(&request, true, "Phone", now).unwrap();
-        assert!(a.pair_vouch(&request, PW, ip(), false, now + ASK_ANSWER).await.is_err() && a.devices().is_empty());
+        let t = now + ASK_ANSWER;
+        let (request, ..) = asks_in_control(&b, &a, t).unwrap();
+        a.approve_asked(&request, true, "Phone", t).unwrap();
+        assert!(asks_in_control(&b, &a, t).is_err(), "nor one that was let in");
+        let t = t + TAILNET_ANSWER;
+        assert!(a.pair_vouch(&request, PW, ip(), false, t).await.is_err() && a.devices().is_empty());
         // Not over what the person here has under way, nor the other way round.
-        let _code = a.open_pairing(now).unwrap();
-        assert!(asks_in_control(&b, &a, now).is_err());
+        let _code = a.open_pairing(t).unwrap();
+        assert!(asks_in_control(&b, &a, t).is_err());
         a.close_pairing();
         a.set_tailnet_pairing(true).unwrap();
-        let (request, ..) = asks(&b, &a, true, now).unwrap();
-        assert!(a.approve_asked(&request, true, "Phone", now).is_err() && a.asking(now).is_none(), "a yes is for who asked for one");
-        // The password of one that was approved does not add one that waits for Tailscale, and the reverse.
+        let (request, ..) = asks(&b, &a, true, t).unwrap();
+        assert!(a.approve_asked(&request, true, "Phone", t).is_err() && a.asking(t).is_none(), "a yes is for who asked for one");
+        // The way of Tailscale is replaced by an ask (a stranger cannot hold the place), not the other way round.
+        let (request, ..) = asks_in_control(&b, &a, t).unwrap();
+        assert!(asks(&b, &a, true, t).is_err() && a.asking(t).unwrap().0 == request);
+        // An address that asks over and over is stopped, whatever becomes of its asks.
         a.set_tailnet_pairing(false).unwrap();
-        a.set_tailnet_pairing(true).unwrap();
+        let later = t + ASK_ANSWER;
+        let mut answers = Vec::new();
+        for _ in 0..=ADDRESS_TRIES {
+            let asked = a.pair_ask("Laptop", &b.public(), ip(), &certs(), later);
+            if let Ok((request, _)) = &asked {
+                a.pair_reveal(request, &"ab".repeat(32), later).unwrap();
+                a.approve_asked(request, false, "Phone", later).unwrap();
+            }
+            answers.push(asked.is_ok());
+        }
+        assert_eq!(answers.iter().filter(|ok| **ok).count() as u32, ADDRESS_TRIES);
     }
 
     /// What this computer works out for a browser that asks over Tailscale
