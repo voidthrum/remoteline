@@ -358,7 +358,7 @@ jobs:
           mv artifacts/remoteline-windows/remoteline-windows.zip "release/remoteline_${GITHUB_REF_NAME#v}_windows_x64.zip"
           (
             cd release
-            printf '# lunaris %s\n' "${GITHUB_REF_NAME#v}" > SHA256SUMS
+            printf '# remoteline %s\n' "${GITHUB_REF_NAME#v}" > SHA256SUMS
             sha256sum -- remoteline_* >> SHA256SUMS
             cat SHA256SUMS
           )

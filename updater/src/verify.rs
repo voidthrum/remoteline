@@ -142,16 +142,20 @@ pub fn check_digest(sums: &[u8], name: &str, actual: &[u8]) -> Result<(), Verify
     }
 }
 
-/// Header line CI writes first into SHA256SUMS: `# lunaris <version>`. The
-/// signature covers it, which binds the list to one version.
-pub const VERSION_LINE_PREFIX: &str = "# lunaris ";
+/// Header line CI writes first into SHA256SUMS: `# remoteline <version>`
+/// (`# lunaris <version>` up to 0.9.15, still read). The signature covers it,
+/// which binds the list to one version.
+pub const VERSION_LINE_PREFIXES: [&str; 2] = ["# remoteline ", "# lunaris "];
 
-/// The version the signed list declares (its `# lunaris <version>` line).
+/// The version the signed list declares (its `# remoteline <version>` line).
 pub fn sums_version(sums: &[u8]) -> Option<String> {
     std::str::from_utf8(sums)
         .ok()?
         .lines()
-        .find_map(|l| l.trim_end_matches('\r').strip_prefix(VERSION_LINE_PREFIX))
+        .find_map(|l| {
+            let l = l.trim_end_matches('\r');
+            VERSION_LINE_PREFIXES.iter().find_map(|p| l.strip_prefix(p))
+        })
         .map(|v| v.trim().trim_start_matches('v').to_string())
         .filter(|v| !v.is_empty())
 }
@@ -362,5 +366,9 @@ mod version_binding_tests {
         assert!(matches!(check_sums_version(bare, "0.6.4"), Err(VerifyError::WrongVersion { signed: None, .. })));
         // The header is not taken for a file entry.
         assert_eq!(parse_sums(b"# lunaris 0.6.4\n").unwrap().len(), 0);
+        // The header of 0.9.16 on is `# remoteline`; both are read.
+        assert_eq!(sums_version(b"# remoteline 0.9.16\n").as_deref(), Some("0.9.16"));
+        assert_eq!(check_sums_version(b"# remoteline 0.9.16\n", "v0.9.16"), Ok(()));
+        assert_eq!(parse_sums(b"# remoteline 0.9.16\n").unwrap().len(), 0);
     }
 }
