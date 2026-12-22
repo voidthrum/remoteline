@@ -15,7 +15,7 @@ const pw = said.match(/Password: (\S+)/)[1];
 const ws = new WebSocket((await (await fetch(`http://127.0.0.1:${cdp}/json/version`)).json()).webSocketDebuggerUrl);
 await new Promise((r) => { ws.onopen = r; });
 let n = 0; const wait = {}; const logs = [];
-const c = (method, params = {}, sessionId = s) => new Promise((r) => { wait[++n] = r; ws.send(JSON.stringify({ id: n, method, params, sessionId })); });
+const c = (method, params = {}, sessionId = s) => new Promise((r) => { wait[++n] = r; ws.send(JSON.stringify({ id: n, method, params, sessionId: sessionId || undefined })); });
 const TYPES = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8' };
 const asked = [];
 ws.onmessage = (m) => {
@@ -24,7 +24,7 @@ ws.onmessage = (m) => {
   else if (d.method === 'Fetch.requestPaused') {
     asked.push(d.params.request.url);
     const name = new URL(d.params.request.url).pathname.replace('/remoteline/', '') || 'index.html';
-    c('Fetch.fulfillRequest', { requestId: d.params.requestId, responseCode: 200, responseHeaders: [{ name: 'Content-Type', value: TYPES[name.split('.').pop()] }], body: readFileSync(`${page}/${name}`).toString('base64') });
+    c('Fetch.fulfillRequest', { requestId: d.params.requestId, responseCode: 200, responseHeaders: [{ name: 'Content-Type', value: TYPES[name.split('.').pop()] }], body: readFileSync(`${page}/${name}`).toString('base64') }, d.sessionId);
   } else if (/exceptionThrown|Log.entryAdded|consoleAPICalled/.test(d.method)) logs.push(JSON.stringify(d.params).slice(0, 400));
 };
 let s;
@@ -70,6 +70,12 @@ check('nothing of it is over the picture', await ev(`[[10,10],[640,700],[1270,40
 const told = (await ctl({ cmd: 'status' })).notices; check('the person there is told, with the address', told.length >= 1 && told.at(-1).minutes === 0 && told.at(-1).address === pending.address, JSON.stringify(told));
 await ev(`document.getElementById('menuButton').click()`); await sleep(300); await shot('menu');
 await ev(`document.getElementById('menuButton').click()`);
+// The bar folds away to one button, stays so, and comes back.
+const barIs = () => ev(`(()=>{const seen=(i)=>getComputedStyle(document.getElementById(i)).display!=='none';return [seen('menuButton'),seen('leave'),seen('fold'),seen('unfold'),document.getElementById('bar').offsetWidth<90].join()})()`);
+await ev(`document.getElementById('menuButton').click();document.getElementById('fold').click()`); await sleep(300); await shot('folded');
+check('the bar folds to one button, and the menu goes with it', await barIs() === 'false,false,false,true,true' && !await ev(on('menu')), await barIs());
+await ev(`document.getElementById('unfold').click()`); await sleep(200);
+check('and comes back', await barIs() === 'true,true,true,false,false', await barIs());
 console.log(await ev('lunaris.stats().then(JSON.stringify)'));
 await ev(`document.getElementById('leave').click()`);
 check('left', await until(on('in')), await text('message')); await shot('left');
@@ -457,6 +463,56 @@ check('the new address: the password is asked', await until(on('login')), await 
 await login(pw);
 check('and in, with no yes at the computer', await until(PICTURE));
 check('still one device there', (await ctl({ cmd: 'devices' })).devices.length === 1);
+// ---- A new phone, let in by the device in control ----
+const ENDED = `document.getElementById('session').hidden`;
+await ctl({ cmd: 'disconnect' }); await until(ENDED);
+const turned = await ctl({ cmd: 'approve_by_device', on: true });
+check('letting in is turned on while nobody is in control', turned.ok === true, JSON.stringify(turned));
+if (await ev(on('in'))) await ev(`document.getElementById('go').click()`); else await login(pw);
+check('the device in control is in again', await until(PICTURE), await text('message'));
+const { browserContextId } = (await c('Target.createBrowserContext', {}, '')).result;
+const { targetId } = (await c('Target.createTarget', { url: 'about:blank', browserContextId, newWindow: true }, '')).result;
+const first = s, second = (await c('Target.attachToTarget', { targetId, flatten: true }, '')).result.sessionId;
+const onNew = async (what) => { s = second; try { return await what(); } finally { s = first; } };
+for (const name of ['local-network-access', 'local-network', 'loopback-network']) await c('Browser.setPermission', { permission: { name }, setting: 'granted', origin: SITE, browserContextId }, '');
+await onNew(async () => {
+  for (const d of ['Page', 'Runtime', 'Log']) await c(`${d}.enable`);
+  if (!process.env.LIVE) await c('Fetch.enable', { patterns: [{ urlPattern: `${SITE}/*` }] });
+  await c('Emulation.setDeviceMetricsOverride', { width: 360, height: 740, deviceScaleFactor: 2, mobile: true });
+  await open(address);
+});
+const seenOnIt = (id) => ev(`(()=>{const r=document.getElementById('${id}').getBoundingClientRect();return r.height>0&&r.top>=0&&r.bottom<=innerHeight&&document.documentElement.scrollWidth<=innerWidth})()`);
+await onNew(async () => {
+  check('new phone: told where the link leads', await until(on('join')), await text('message'));
+  await sleep(400); await shot('new-join');
+  check('new phone: the button to go on is on the screen', await seenOnIt('joinGo'));
+  await ev(`document.getElementById('joinGo').click()`);
+  check('new phone: shows the digits', await until(`${on('check')} && /^[0-9]{6}$/.test(document.getElementById('number').textContent)`, 30), await text('message'));
+  await sleep(300); await shot('new-digits');
+});
+const digits = await onNew(() => text('number'));
+check('in control: asked, with the same digits', await until(on('admit'), 15) && await text('admitDigits') === digits, `${await text('admitDigits')} and ${digits}`);
+await sleep(300); await shot('admit');
+await ev(`document.getElementById('admitYes').click()`);
+check('in control: the box goes', await until(`document.getElementById('admit').hidden`));
+await onNew(async () => {
+  check('new phone: the password is asked', await until(on('login'), 15), await text('message'));
+  await sleep(300); await shot('new-password');
+  await login(pw);
+  check('new phone: added and signed in, told that another controls', await until(on('in'), 30) && (await text('message')) !== '', `${await text('message')} ${await text('state')}`);
+  await sleep(500); await shot('new-in');
+});
+const both = (await ctl({ cmd: 'devices' })).devices;
+check('two devices there now', both.length === 2, JSON.stringify(both.map((d) => d.name)));
+await ctl({ cmd: 'disconnect' });
+await onNew(async () => {
+  await ev(`document.getElementById('go').click()`);
+  check('new phone: and sees the screen once the other is gone', await until(PICTURE, 30), `${await text('message')} ${await text('state')}`);
+});
+await c('Target.disposeBrowserContext', { browserContextId }, '');
+for (const d of both.slice(1)) await ctl({ cmd: 'revoke', id: d.id });
+await ctl({ cmd: 'disconnect' }); await until(ENDED);
+await ctl({ cmd: 'approve_by_device', on: false });
 const again = (await ctl({ cmd: 'invite' })).link;
 await open(`${SITE}/remoteline/`);
 await open(again);

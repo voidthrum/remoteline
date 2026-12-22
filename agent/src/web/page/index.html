@@ -42,7 +42,7 @@
     <p class="note" data-t>Mật khẩu RemoteLine của máy kia, không phải tài khoản Google, GitHub hay Windows. Chỉ gửi tới máy đó.</p>
     <button data-t>Thêm thiết bị này</button>
   </form>
-  <section id="check" hidden><p data-t>Ở máy kia, bấm Cho phép nếu thấy đúng số này:</p><p class="number" id="number"></p><p id="checkWait" class="spin" data-t>Đang chờ máy kia…</p><p id="agreeNote" class="note" data-t hidden>Máy kia nói đã cho phép. Nếu bạn chưa bấm Cho phép ở đó, hoặc số ở đó khác số này, thì có người đứng giữa: bấm Quay lại.</p><button id="agree" type="button" data-t hidden>Tôi đã bấm Cho phép, hai số giống nhau</button><p id="oldPairing" class="note" data-t hidden>Máy này dùng RemoteLine bản cũ: người sửa được link trên đường gửi có thể làm hai số giống nhau. Chỉ bấm Cho phép nếu địa chỉ IP hiện ở máy đó đúng là của thiết bị này, hoặc cập nhật RemoteLine ở máy đó rồi xin link mới.</p></section>
+  <section id="check" hidden><p id="checkSay" data-t>Ở máy kia, bấm Cho phép nếu thấy đúng số này:</p><p class="number" id="number"></p><p id="checkWait" class="spin" data-t>Đang chờ máy kia…</p><p id="agreeNote" class="note" data-t hidden>Máy kia nói đã cho phép. Nếu bạn chưa bấm Cho phép ở đó, hoặc số ở đó khác số này, thì có người đứng giữa: bấm Quay lại.</p><button id="agree" type="button" data-t hidden>Tôi đã bấm Cho phép, hai số giống nhau</button><p id="oldPairing" class="note" data-t hidden>Máy này dùng RemoteLine bản cũ: người sửa được link trên đường gửi có thể làm hai số giống nhau. Chỉ bấm Cho phép nếu địa chỉ IP hiện ở máy đó đúng là của thiết bị này, hoặc cập nhật RemoteLine ở máy đó rồi xin link mới.</p></section>
   <section id="join" hidden><p id="joinAbout"></p><p class="number" id="joinWhere"></p><p class="note" id="joinPrint"></p><p class="note" data-t>Chỉ tiếp tục nếu chính bạn đã tạo link này ở máy đó, bằng “Copy link địa chỉ mới”. Một link nói gì cũng được: ai cũng có thể làm link tới một máy của họ.</p><button id="joinGo" type="button" data-t>Tiếp tục</button></section>
   <form id="login" hidden>
     <div id="byPasskey" hidden><button id="usePasskey" type="button" data-t>Vào bằng vân tay</button><p class="note" data-t>Vân tay, khuôn mặt hoặc khóa màn hình của thiết bị này. Hoặc nhập mật khẩu ở dưới.</p></div>
@@ -203,6 +203,8 @@
     <button id="keysButton" type="button" data-label="Gửi phím" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M8 8v8M16 8l-5 4 5 4"/></svg></button>
     <button id="full" type="button" data-label="Toàn màn hình">⛶</button>
     <button id="leave" type="button" data-label="Ngắt">✕</button>
+    <button id="fold" type="button" data-label="Thu gọn thanh công cụ"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg></button>
+    <button id="unfold" type="button" data-label="Mở thanh công cụ"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
   </div>
   <div id="menu" hidden>
     <label id="displayRow"><span data-t>Màn hình</span><select id="display"></select></label>

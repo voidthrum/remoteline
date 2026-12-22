@@ -320,13 +320,15 @@ const joinByPassword = async (link, mine) => {
     still(mine);
     byDevice = true;
   }
-  // (The certificate it says is one the browser held it to: it is the one it connected to.)
-  if (!asked || !link.hashes.includes(asked.cert)) { await refused(); return; }
+  // (The browser held the connection to a certificate the link names. The one
+  // said here is another, the one signing in is bound to, as with a link's.)
+  if (!asked?.cert) { await refused(); return; }
   const both = await agreed({ publicKey, secret: '', certs: link.hashes }, asked, (theirs) => w.reveal(asked.request, theirs));
   still(mine);
   if (!both) { await refused(); return; }
   if (byDevice) {
     // The device in control is shown these digits: it says yes if they are the same.
+    $('checkSay').textContent = t('Ở thiết bị đang điều khiển máy đó, bấm Cho vào nếu thấy đúng số này:');
     $('number').textContent = both.number;
     $('oldPairing').hidden = true;
     $('agree').hidden = true;

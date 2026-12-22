@@ -499,6 +499,14 @@ async fn tailnet_peer(ip: std::net::IpAddr, local: Option<std::net::IpAddr>) -> 
     }
 }
 
+/// Whether what a link names includes a certificate of this way in: one asking
+/// to be added with no secret was given a link to this computer.
+fn links_here(shared: &Shared, hashes: &[String]) -> bool {
+    let Some(certs) = &shared.web.certs else { return false };
+    let mine = certs.hashes(unix_now());
+    hashes.iter().any(|h| mine.contains(h))
+}
+
 /// The answer, and with it the session's token and device once signed in.
 async fn respond(shared: &Shared, ip: std::net::IpAddr, local: Option<std::net::IpAddr>, line: &str) -> (String, Option<(String, String)>) {
     let access = &shared.web.access;
@@ -523,7 +531,8 @@ async fn respond(shared: &Shared, ip: std::net::IpAddr, local: Option<std::net::
         },
         Ask::PairAsk { id, name, public_key, hashes } => {
             // (Nobody to ask: nothing is begun.)
-            match shared.web.controller.can_approve().then(|| access.pair_ask(&name, &public_key, ip, &hashes, now)) {
+            let can = shared.web.controller.can_approve() && links_here(shared, &hashes);
+            match can.then(|| access.pair_ask(&name, &public_key, ip, &hashes, now)) {
                 Some(Ok((request, commitment))) => (json!({ "id": id, "request": request, "commitment": commitment, "cert": access.cert }), None),
                 _ => (refused(id), None),
             }
@@ -532,7 +541,7 @@ async fn respond(shared: &Shared, ip: std::net::IpAddr, local: Option<std::net::
         // asked only when this is turned on (it asks Tailscale each time), and
         // again with the password.
         Ask::PairTailnet { id, name, public_key, hashes } => {
-            let vpn = access.tailnet_pairing() && tailnet_peer(ip, local).await;
+            let vpn = links_here(shared, &hashes) && access.tailnet_pairing() && tailnet_peer(ip, local).await;
             match access.pair_tailnet(&name, &public_key, ip, vpn, &hashes, now) {
                 Ok((request, commitment)) => (json!({ "id": id, "request": request, "commitment": commitment, "cert": access.cert }), None),
                 Err(_) => (refused(id), None),
@@ -752,12 +761,18 @@ mod tests {
         let s = site().await;
         let mut page = s.page().await;
         let b = Browser::new();
-        let ask = |id: u32| json!({ "op": "pair_ask", "id": id, "name": "Chrome", "public_key": b.public(), "hashes": [s.web.access.cert.clone()] });
+        // What a link to this computer names: the certificates of this way in,
+        // not the one the computer signs in with.
+        let linked: Vec<String> = s.web.certs.as_ref().unwrap().hashes(unix_now()).into_iter().take(3).collect();
+        assert!(!linked.contains(&s.web.access.cert));
+        let ask = |id: u32| json!({ "op": "pair_ask", "id": id, "name": "Chrome", "public_key": b.public(), "hashes": linked });
         assert_eq!(page.ask(ask(1)).await["error"], "denied", "off");
         s.web.access.set_approve_by_device(true).unwrap();
         assert_eq!(page.ask(ask(2)).await["error"], "denied", "nobody is in control");
         let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
         s.web.controller.claim("someone", "conn-1", &tx, None).unwrap();
+        let elsewhere = json!({ "op": "pair_ask", "id": 9, "name": "Chrome", "public_key": b.public(), "hashes": ["cc".repeat(32)] });
+        assert_eq!(page.ask(elsewhere).await["error"], "denied", "a link that names another computer's certificates");
         let begun = page.ask(ask(3)).await;
         let request = begun["request"].as_str().unwrap().to_string();
         assert!(begun["commitment"].is_string() && begun["cert"] == s.web.access.cert.as_str());

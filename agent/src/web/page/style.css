@@ -100,6 +100,9 @@ main button.quiet, button.quiet { background: #8883; color: inherit; }
 #computers li { display: flex; gap: .5rem; }
 #computers li button:first-child { flex: 1; text-align: left; font-weight: 600; overflow-wrap: anywhere; }
 #check .number { color: var(--chili); }
+#check .note, #join .note { margin: .5rem 0; }
+/* Addresses, not six digits: they are long, and the button under them has to be seen on a phone. */
+#joinWhere { font-size: 1.1rem; letter-spacing: normal; overflow-wrap: anywhere; }
 .number { font: 700 2.6rem ui-monospace, monospace; letter-spacing: .2em; margin: 0; }
 .spin::before { content: ''; display: inline-block; width: .9em; height: .9em; margin-right: .6em; vertical-align: -.1em; border: 2px solid; border-right-color: transparent; border-radius: 50%; animation: spin 1s linear infinite; }
 @keyframes spin { to { transform: rotate(1turn); } }
@@ -119,6 +122,12 @@ main button.quiet, button.quiet { background: #8883; color: inherit; }
 #bar button { padding: .25rem .6rem; min-width: 2.25rem; min-height: 2rem; background: none; border-radius: 4px; }
 #bar button:hover { background: #fff3; }
 #bar #leave:hover { background: #dc2626; }
+/* Folded away, one small button stays: the bar must not cover what is under it. */
+#bar #unfold, #bar.folded > :not(#unfold) { display: none; }
+#bar.folded { padding: 0; opacity: .5; }
+#bar.folded #unfold { display: block; position: relative; min-height: 1.4rem; padding: 0 .9rem; }
+#bar.folded:is(:hover, :focus-within) { opacity: 1; }
+#bar.folded:has(.unread:not([hidden])) #unfold::after { content: ""; position: absolute; top: 3px; right: 5px; width: 8px; height: 8px; border-radius: 50%; background: #dc2626; }
 #name { max-width: 30vw; padding: 0 .4rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: ew-resize; user-select: none; font-size: .875rem; }
 #menu { position: absolute; top: 2.75rem; left: 50%; transform: translateX(-50%); display: grid; gap: .5rem; width: min(18rem, 92vw); padding: .75rem; background: #222; color: #fff; border-radius: 5px; box-shadow: 0 8px 30px #0008; }
 #menu label { grid-template-columns: 6rem 1fr; align-items: center; }

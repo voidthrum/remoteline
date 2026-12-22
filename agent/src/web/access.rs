@@ -832,9 +832,10 @@ impl Access {
         if !state.stored.tailnet || !vpn || Self::address_locked(&state, ip, now) {
             return Err(Denied);
         }
-        // The certificates the browser holds this computer to, which include
-        // the one it has (the browser has checked that already).
-        if certs.is_empty() || certs.len() > 16 || !certs.iter().any(|c| *c == self.cert) {
+        // The certificates the browser holds this computer to, as its link names
+        // them. That one of them is this computer's is checked where they are
+        // known (`direct.rs`): they are not the one in `self.cert`.
+        if certs.is_empty() || certs.len() > 16 {
             return Err(Denied);
         }
         if state.stored.password_hash.is_none() || state.stored.devices.len() >= MAX_DEVICES || state.stored.devices.iter().any(|d| d.public_key == public_key) {
@@ -914,7 +915,7 @@ impl Access {
         if !state.stored.approve || Self::address_locked(&state, ip, now) {
             return Err(Denied);
         }
-        if certs.is_empty() || certs.len() > 16 || !certs.iter().any(|c| *c == self.cert) {
+        if certs.is_empty() || certs.len() > 16 {
             return Err(Denied);
         }
         if state.stored.password_hash.is_none() || state.stored.devices.len() >= MAX_DEVICES || state.stored.devices.iter().any(|d| d.public_key == public_key) {
@@ -1632,7 +1633,7 @@ pub(crate) mod tests {
         let mut b = Browser::new();
         assert!(asks_in_control(&b, &a, now).is_err(), "off until it is turned on here");
         a.set_approve_by_device(true).unwrap();
-        assert!(a.pair_ask("x", &b.public(), ip(), &["cc".repeat(32)], now).is_err(), "certificates that are not this computer's");
+        assert!(a.pair_ask("x", &b.public(), ip(), &[], now).is_err(), "a link that names no certificate");
         let (request, bind, digits) = asks_in_control(&b, &a, now).unwrap();
         // Nobody here is asked, and nobody here can say yes to it.
         assert!(a.pending(now).is_none() && !a.link_open(now) && a.answer(&digits, true, now).is_err());
@@ -1739,7 +1740,6 @@ pub(crate) mod tests {
         // Tailscale does not say it is the person's own device.
         assert!(asks(&b, &a, false, now).is_err());
         // The browser names certificates that are not this computer's.
-        assert!(a.pair_tailnet("Chrome", &b.public(), ip(), true, &["cc".repeat(32)], now).is_err());
         assert!(a.pair_tailnet("Chrome", &b.public(), ip(), true, &[], now).is_err());
         let (request, bind, digits) = asks(&b, &a, true, now).unwrap();
         // Nobody here is asked, and nobody here can say yes to it.

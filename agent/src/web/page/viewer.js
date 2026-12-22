@@ -561,17 +561,27 @@ export class Viewer {
 
     // ---- Toolbar ----
     const bar = $('bar');
-    for (const id of ['menuButton', 'keysButton', 'full']) on($(id), 'pointerdown', (e) => e.preventDefault());
+    for (const id of ['menuButton', 'keysButton', 'full', 'fold', 'unfold']) on($(id), 'pointerdown', (e) => e.preventDefault());
     on($('menuButton'), 'click', () => this.menu($('menu').hidden));
     on(v, 'pointerdown', () => { this.menu(false); this.keys.open(false); });
+    // (Its middle stays inside: it is wider unfolded than where it was dragged to.)
+    const inside = (middle) => {
+      const half = bar.offsetWidth / 2;
+      return `${Math.max(half, Math.min($('session').offsetWidth - half, middle))}px`;
+    };
+    const fold = (folded) => {
+      bar.classList.toggle('folded', folded);
+      keep('folded', folded ? '1' : '');
+      if (bar.style.left) bar.style.left = inside(parseFloat(bar.style.left));
+    };
+    on($('fold'), 'click', () => { this.menu(false); this.keys.open(false); fold(true); v.focus(); });
+    on($('unfold'), 'click', () => { fold(false); v.focus(); });
+    fold(setting('folded', '') === '1');
     // Held by the name it goes aside: it must not cover what is needed there.
     on($('name'), 'pointerdown', (e) => {
       const from = e.clientX - (bar.offsetLeft - bar.offsetWidth / 2);
       $('name').setPointerCapture(e.pointerId);
-      const drag = (m) => {
-        const half = bar.offsetWidth / 2;
-        bar.style.left = `${Math.max(half, Math.min($('session').offsetWidth - half, m.clientX - from + half))}px`;
-      };
+      const drag = (m) => { bar.style.left = inside(m.clientX - from + bar.offsetWidth / 2); };
       $('name').onpointermove = drag;
       $('name').onpointerup = () => { $('name').onpointermove = null; };
     });
