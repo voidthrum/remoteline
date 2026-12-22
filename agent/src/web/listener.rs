@@ -782,6 +782,7 @@ fn router(shared: Shared) -> Router {
         .route("/viewer.js", file(include_str!("page/viewer.js"), "text/javascript; charset=utf-8"))
         .route("/text.js", file(include_str!("page/text.js"), "text/javascript; charset=utf-8"))
         .route("/chat.js", file(include_str!("page/chat.js"), "text/javascript; charset=utf-8"))
+        .route("/files.js", file(include_str!("page/files.js"), "text/javascript; charset=utf-8"))
         .route("/admit.js", file(include_str!("page/admit.js"), "text/javascript; charset=utf-8"))
         .route("/phone.js", file(include_str!("page/phone.js"), "text/javascript; charset=utf-8"))
         .route("/touch.js", file(include_str!("page/touch.js"), "text/javascript; charset=utf-8"))
@@ -1734,6 +1735,17 @@ mod tests {
             assert_eq!(s.get(path, "").await.0, 404, "{path}");
         }
         assert_eq!(s.post("/", "", "").await.0, 405);
+    }
+
+    /// Every file of the page is served: one that is missing stops all of it.
+    #[tokio::test]
+    async fn every_file_of_the_page_is_served() {
+        let s = site().await;
+        for entry in std::fs::read_dir(concat!(env!("CARGO_MANIFEST_DIR"), "/src/web/page")).unwrap() {
+            let name = entry.unwrap().file_name().into_string().unwrap();
+            let path = if name == "index.html" { "/".to_string() } else { format!("/{name}") };
+            assert_eq!(s.get(&path, "").await.0, 200, "{path}");
+        }
     }
 
     #[tokio::test]
