@@ -15,3 +15,10 @@ x, y, w, h = json.load(open(f'{H}/bar.json'))
 ImageDraw.Draw(bar).rounded_rectangle((x - 3, y - 2, x + w + 2, y + h + 1), 8, outline='#ffd166', width=3)
 bar.crop((0, 712, 412, 780)).quantize(128).save(f'{O}/18-terminal-button.png', optimize=True)
 Image.open(f'{H}/phone-asking.png').convert('RGB').resize((412, 780), Image.LANCZOS).crop((0, 0, 412, 250)).quantize(128).save(f'{O}/20-terminal-waiting.png', optimize=True)
+# A new device let in by the one in control, and the bar of a session.
+Image.open(f'{H}/w-settings.png').convert('RGB').save(f'{O}/21-settings.png', optimize=True)
+Image.open(f'{H}/admit.png').convert('RGB').crop((440, 0, 840, 330)).quantize(128).save(f'{O}/22-admit.png', optimize=True)
+for s, d in (('new-join', '23-new-link'), ('new-digits', '24-new-number'), ('new-password', '25-new-password')):
+    Image.open(f'{H}/{s}.png').convert('RGB').resize((412, 780), Image.LANCZOS).quantize(128).save(f'{O}/{d}.png', optimize=True)
+for s, d in (('bar', '26-bar'), ('bar-folded', '27-bar-folded')):
+    Image.open(f'{H}/{s}.png').convert('RGB').quantize(128).save(f'{O}/{d}.png', optimize=True)

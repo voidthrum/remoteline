@@ -42,6 +42,10 @@ The window says who is in control. You can write to that device there, or end it
 
 <img src="docs/images/5-controlled.png" width="300" alt="The window while a device is in control">
 
+In a computer's browser, the bar at the top of a session has a ⌃ button that folds it away, so it does not cover the picture. The small button left behind brings it back. On a phone the arrow at the end of the bottom bar does the same.
+
+<img src="docs/images/26-bar.png" width="400" alt="The bar of a session"> <img src="docs/images/27-bar-folded.png" width="400" alt="The bar folded away">
+
 After that, open [voidthrum.github.io/remoteline](https://voidthrum.github.io/remoteline/) on the other device, choose the computer and type its password.
 
 <img src="docs/images/9-computers.png" width="220" alt="The list of computers"> <img src="docs/images/10-password.png" width="220" alt="The page asks for the password">
@@ -56,11 +60,27 @@ Tailscale has to say that the device is another one of yours: the same person, n
 
 ### Letting a new device in from a device that is already in control
 
-This works on any system and with any network, not only Tailscale. It is off until you turn on "Let the device in control add a new one" in the settings, or run `remoteline approve on`. It can only be turned on while nobody is in control.
+Use this when you are away from the computer but one of your devices is controlling it. It needs RemoteLine 0.9.17 or newer and works on any network.
 
-Copy the link "Copy link to new address" and open it on the new device. Once the new device has asked, a box appears over the session of the device that is in control now (for example your phone), with the new device's name, its address and six digits. If the same six digits are on the new device's screen and you are holding it, press "Let in". The new device then types the computer's password. Without a device in control nobody can say yes, and a device that only looks never can.
+1. Once, while nobody is in control, open the settings (⚙) on the computer and turn on "Let the device in control add a new one", or run `remoteline approve on`.
 
-The yes alone adds nothing: the password is still needed, and so is the six-digit check. Every device added this way shows in `remoteline devices` and in the log, with the name of the device that said yes. This has not been tried against a real second device; the tests cover the agent, the page code and the window.
+   <img src="docs/images/21-settings.png" width="300" alt="The switch in the settings of the window">
+
+2. In the same settings, click "Copy link to new address" and send the link to the new device.
+3. Connect from the device you already use, and keep it connected.
+4. Open the link on the new device and press "Continue". It shows six digits.
+
+   <img src="docs/images/23-new-link.png" width="200" alt="The new device says where the link leads"> <img src="docs/images/24-new-number.png" width="200" alt="The new device shows six digits">
+
+5. A box with the same digits appears on the device in control. Press "Let in" if they match and the new device is in your hand.
+
+   <img src="docs/images/22-admit.png" width="300" alt="The device in control is asked to let the new one in">
+
+6. Type the computer's password on the new device.
+
+   <img src="docs/images/25-new-password.png" width="200" alt="The new device asks for the password">
+
+The new device is added but does not take over: while the first one is in control, it is told so. A device that may only look cannot say yes. Every device added this way is in `remoteline devices` and in the log, with the name of the device that let it in. This has been run with two browsers on a virtual screen, not yet with two real devices.
 
 ### A fingerprint in place of the password
 

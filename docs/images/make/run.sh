@@ -15,7 +15,7 @@ if [ "${1:-}" = --phone ]; then
     while ! ip link show v1 >/dev/null 2>&1; do sleep .1; done
     ip link set lo up; ip addr add 192.168.1.20/24 dev v1; ip link set v1 up; ip route add default via 192.168.1.10
     DISPLAY=:98 setpriv --ambient-caps=-all --inh-caps=-all dev-chrome start about:blank >/dev/null; sleep 2
-    timeout 150 node "$D/pictures.mjs" "$H" "$(dev-chrome port)" "$D/../../../agent/src/web/page"; R=$?
+    timeout 240 node "$D/pictures.mjs" "$H" "$(dev-chrome port)" "$D/../../../agent/src/web/page"; R=$?
     dev-chrome stop >/dev/null; exit $R
 fi
 if [ "${1:-}" != --computer ]; then

@@ -42,6 +42,10 @@ Cửa sổ cho biết ai đang điều khiển. Ở đó bạn có thể nhắn 
 
 <img src="docs/images/5-controlled.png" width="300" alt="Cửa sổ khi có thiết bị đang điều khiển">
 
+Trên trình duyệt máy tính, thanh ở đầu phiên có nút ⌃ để thu gọn cho khỏi che hình. Bấm nút nhỏ còn lại để mở ra. Trên điện thoại, mũi tên cuối thanh dưới làm việc đó.
+
+<img src="docs/images/26-bar.png" width="400" alt="Thanh công cụ của phiên"> <img src="docs/images/27-bar-folded.png" width="400" alt="Thanh đã thu gọn">
+
 Sau đó, mở [voidthrum.github.io/remoteline](https://voidthrum.github.io/remoteline/) trên thiết bị kia, chọn máy và gõ mật khẩu của máy.
 
 <img src="docs/images/9-computers.png" width="220" alt="Danh sách máy"> <img src="docs/images/10-password.png" width="220" alt="Trang hỏi mật khẩu">
@@ -53,6 +57,30 @@ Khi bạn ở xa máy muốn điều khiển, không ai bấm "Cho phép" ở đ
 Sau đó bấm "Copy link địa chỉ mới" trong cửa sổ (hoặc chạy `remoteline address`) rồi mở link đó trên thiết bị mới. Link không chứa bí mật, nên bạn để trong ghi chú hay gửi đâu cũng được. Trang hỏi mật khẩu của máy rồi thêm thiết bị. Không cần ai ở máy, và không phải so số.
 
 Tailscale phải xác nhận đó là thiết bị khác của chính bạn: cùng một người, không gắn tag, không phải thiết bị được chia sẻ vào tailnet, không phải máy định tuyến cho người khác. Máy không hỏi được Tailscale (hiện là mọi hệ điều hành trừ Linux) không bao giờ nhận cách này. Mật khẩu vẫn bắt buộc, và nhập sai bị làm chậm: năm lần, rồi chờ năm phút, mỗi lần sau gấp đôi. Mỗi thiết bị được thêm theo cách này có trong nhật ký. Link chỉ nói máy ở đâu, nên chỉ nhập mật khẩu nếu chính bạn tạo link đó.
+
+### Cho thiết bị mới vào từ thiết bị đang điều khiển
+
+Dùng khi bạn không ở cạnh máy tính nhưng đang điều khiển nó từ một thiết bị. Cần RemoteLine 0.9.17 trở lên, mạng nào cũng được.
+
+1. Làm một lần, lúc không ai đang điều khiển: mở cài đặt (⚙) trên máy tính và bật "Cho thiết bị đang điều khiển thêm thiết bị mới", hoặc chạy `remoteline approve on`.
+
+   <img src="docs/images/21-settings.png" width="300" alt="Công tắc trong phần cài đặt của cửa sổ">
+
+2. Cũng trong cài đặt, bấm "Copy link địa chỉ mới" rồi gửi link sang thiết bị mới.
+3. Kết nối bằng thiết bị bạn đang dùng và giữ nguyên kết nối.
+4. Mở link trên thiết bị mới, bấm "Tiếp tục". Nó hiện sáu chữ số.
+
+   <img src="docs/images/23-new-link.png" width="200" alt="Thiết bị mới cho biết link dẫn tới đâu"> <img src="docs/images/24-new-number.png" width="200" alt="Thiết bị mới hiện sáu chữ số">
+
+5. Trên thiết bị đang điều khiển hiện một hộp có đúng số đó. Nếu số trùng và thiết bị mới đang ở trong tay bạn, bấm "Cho vào".
+
+   <img src="docs/images/22-admit.png" width="300" alt="Thiết bị đang điều khiển được hỏi có cho vào không">
+
+6. Nhập mật khẩu của máy tính trên thiết bị mới.
+
+   <img src="docs/images/25-new-password.png" width="200" alt="Thiết bị mới hỏi mật khẩu">
+
+Thiết bị mới được thêm nhưng không giành quyền: khi thiết bị cũ còn điều khiển, nó chỉ được báo như vậy. Thiết bị chỉ được xem thì không cho ai vào được. Mỗi thiết bị thêm kiểu này đều có trong `remoteline devices` và trong nhật ký, kèm tên thiết bị đã cho vào. Cách này đã chạy với hai trình duyệt trên màn hình ảo, chưa thử với hai máy thật.
 
 ### Vân tay thay mật khẩu
 

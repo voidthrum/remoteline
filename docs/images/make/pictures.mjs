@@ -15,7 +15,7 @@ const pw = said.match(/Password: (\S+)/)[1];
 const ws = new WebSocket((await (await fetch(`http://127.0.0.1:${cdp}/json/version`)).json()).webSocketDebuggerUrl);
 await new Promise((r) => { ws.onopen = r; });
 let n = 0; const wait = {}; const logs = [];
-const c = (method, params = {}, sessionId = s) => new Promise((r) => { wait[++n] = r; ws.send(JSON.stringify({ id: n, method, params, sessionId })); });
+const c = (method, params = {}, sessionId = s) => new Promise((r) => { wait[++n] = r; ws.send(JSON.stringify({ id: n, method, params, sessionId: sessionId || undefined })); });
 const TYPES = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8' };
 const asked = [];
 ws.onmessage = (m) => {
@@ -24,7 +24,7 @@ ws.onmessage = (m) => {
   else if (d.method === 'Fetch.requestPaused') {
     asked.push(d.params.request.url);
     const name = new URL(d.params.request.url).pathname.replace('/remoteline/', '') || 'index.html';
-    c('Fetch.fulfillRequest', { requestId: d.params.requestId, responseCode: 200, responseHeaders: [{ name: 'Content-Type', value: TYPES[name.split('.').pop()] }], body: readFileSync(`${page}/${name}`).toString('base64') });
+    c('Fetch.fulfillRequest', { requestId: d.params.requestId, responseCode: 200, responseHeaders: [{ name: 'Content-Type', value: TYPES[name.split('.').pop()] }], body: readFileSync(`${page}/${name}`).toString('base64') }, d.sessionId);
   } else if (/exceptionThrown|Log.entryAdded|consoleAPICalled/.test(d.method)) logs.push(JSON.stringify(d.params).slice(0, 400));
 };
 let s;
@@ -92,4 +92,32 @@ await sleep(600); await shot('phone-terminal'); click('428,44,1'); await win('w-
 await ev(`document.getElementById('termHide').click()`); await ev(`document.getElementById('phoneLeave').click()`); await until(on('in')); await ev(`document.getElementById('go').click()`); check('once more', await until(PICTURE)); await sleep(500);
 const night = spawn('python3', ['-I', `${process.env.D}/../../../agent/tests/session/blank.py`], { env: { PATH: process.env.PATH, DISPLAY: ':99' }, stdio: 'ignore' });
 check('dark', await until(on('offer'), 15)); await sleep(300); await shot('phone-dark'); await ev(`document.getElementById('more').click()`); await ev(`document.getElementById('sheetSend').click()`); await sleep(400); await shot('phone-keys'); night.kill();
+await ctl({ cmd: 'disconnect' }); await until(`document.getElementById('session').hidden`);
+// ---- A new device, let in by the one in control (a computer's browser here) ----
+await ctl({ cmd: 'approve_by_device', on: true });
+click('370,22,1', ...Array(12).fill('240,500,5')); await win('w-settings');
+const agent = await ev('navigator.userAgent');
+const desktop = async () => { await c('Emulation.setTouchEmulationEnabled', { enabled: false }); await c('Emulation.setUserAgentOverride', { userAgent: agent.replace(/\([^)]*\)/, '(X11; Linux x86_64)').replace(' Mobile', ''), acceptLanguage: 'en-US' }); await c('Emulation.setDeviceMetricsOverride', { width: 1280, height: 720, deviceScaleFactor: 1, mobile: false }); };
+await desktop(); await open(`${SITE}/remoteline/`); await until(`document.querySelectorAll('#computers li').length===1`);
+await ev(`document.querySelector('#computers button').click()`); await until(on('login'));
+await ev(`document.getElementById('password').value=${JSON.stringify(pw)};document.getElementById('login').requestSubmit()`);
+check('the computer\'s browser in control', await until(PICTURE)); await ev(`document.getElementById('hint').hidden=true`); await sleep(1500);
+const top = async (name) => writeFileSync(`${H}/${name}.png`, Buffer.from((await c('Page.captureScreenshot', { clip: { x: 440, y: 0, width: 400, height: 56, scale: 2 } })).result.data, 'base64'));
+await top('bar'); await ev(`document.getElementById('fold').click()`); await ev(`document.activeElement.blur()`); await sleep(400); await top('bar-folded'); await ev(`document.getElementById('unfold').click()`);
+const { link: address } = await ctl({ cmd: 'address' });
+const { browserContextId } = (await c('Target.createBrowserContext', {}, '')).result;
+const { targetId } = (await c('Target.createTarget', { url: 'about:blank', browserContextId, newWindow: true }, '')).result;
+const first = s, second = (await c('Target.attachToTarget', { targetId, flatten: true }, '')).result.sessionId;
+for (const name of ['local-network-access', 'local-network', 'loopback-network']) await c('Browser.setPermission', { permission: { name }, setting: 'granted', origin: SITE, browserContextId }, '');
+const onNew = async (what) => { s = second; try { return await what(); } finally { s = first; } };
+await onNew(async () => {
+  for (const d of ['Page', 'Runtime', 'Log']) await c(`${d}.enable`);
+  if (!process.env.LIVE) await c('Fetch.enable', { patterns: [{ urlPattern: `${SITE}/*` }] });
+  await c('Emulation.setUserAgentOverride', { userAgent: agent, acceptLanguage: 'en-US' }); await phone();
+  await open(address); check('new: the link', await until(on('join'))); await sleep(400); await shot('new-join');
+  await ev(`document.getElementById('joinGo').click()`); check('new: the digits', await until(`${on('check')} && /^[0-9]{6}$/.test(document.getElementById('number').textContent)`, 30)); await sleep(400); await shot('new-digits');
+});
+check('asked', await until(on('admit'))); await sleep(500); await shot('admit'); await ev(`document.getElementById('admitYes').click()`);
+await onNew(async () => { check('new: the password', await until(on('login'))); await sleep(400); await shot('new-password'); });
+await c('Target.disposeBrowserContext', { browserContextId }, '');
 await ctl({cmd:'disconnect'}); process.exit(bad);
