@@ -289,6 +289,14 @@ Mỗi lúc chỉ một thiết bị điều khiển máy. Nếu thiết bị th�
 
 RemoteLine chỉ nhận kết nối từ địa chỉ LAN và VPN và mã hóa tất cả. Đừng mở các cổng của nó ra Internet.
 
+### Vì sao không kết nối thẳng qua Internet
+
+Muốn vào máy từ mạng khác thì bạn cần một VPN như Tailscale. Nhiều phần mềm điều khiển từ xa, trong đó có AnyDesk, TeamViewer và RustDesk, nối được qua Internet mà không cần VPN. Họ làm được vì có người chạy máy chủ cho họ: một điểm hẹn để hai bên tìm thấy nhau, và máy chuyển tiếp cho những mạng không nối thẳng được. Các máy chủ đó mở ra cả Internet, phải có người trông, cập nhật và trả tiền, còn máy tính của bạn thì phụ thuộc vào người đó.
+
+RemoteLine chọn cách ngược lại: không có máy chủ điểm hẹn hay chuyển tiếp, và không đòi tài khoản. Chỉ thiết bị trong LAN hoặc VPN của bạn mới chạm tới được máy, nên người lạ trên Internet không có gì để gõ cửa, và màn hình của bạn không bao giờ đi qua máy nào của chúng tôi. Thứ duy nhất chúng tôi đưa lên mạng là trang tĩnh nói ở trên, và máy tính cũng tự phục vụ được trang đó.
+
+Phần đi qua Internet thì các nhà cung cấp VPN làm tốt hơn chúng tôi. Xuyên qua router, chuyển tiếp khi không xuyên được và bảo vệ đường truyền là việc chính của họ. Chẳng hạn Tailscale làm cả ba việc, bạn chỉ cài đặt một lần trên mỗi thiết bị.
+
 Ai có một link chưa dùng thì xin được vào trong mười phút. Chỉ gửi nó cho thiết bị của chính bạn, và chỉ bấm "Cho phép" khi cả hai màn hình hiện cùng sáu chữ số.
 
 Link mở một trang trên GitHub Pages. Ai chiếm được GitHub hoặc tài khoản sở hữu repo này thì sửa được trang đó và lạm dụng phiên của người mở nó. "Cách khác" tránh được GitHub.
