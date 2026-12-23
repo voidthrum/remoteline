@@ -289,6 +289,14 @@ To get in, a device has to be approved at the computer, and the person has to kn
 
 RemoteLine accepts connections from LAN and VPN addresses only and encrypts all of them. Do not open its ports to the Internet.
 
+### Why there is no direct connection over the Internet
+
+From another network you need a VPN such as Tailscale. Many remote desktop programs, AnyDesk, TeamViewer and RustDesk among them, connect over the Internet without one. They can because somebody runs servers for them: a meeting point where the two sides find each other, and relays for the networks where a direct connection fails. Those servers face the whole Internet and have to be watched, updated and paid for, and your computer relies on whoever does that.
+
+RemoteLine is built the other way: it has no meeting or relay server and asks for no account. Only devices on your LAN or VPN can reach your computer, so a stranger on the Internet has nothing to knock on, and your screen never passes through a machine of ours. The one thing we put online is the static page described above, and the computer can serve that page itself.
+
+VPN providers do the Internet part better than we could. Getting through routers, relaying when that fails and securing the path is their main work. Tailscale, for one, does all of it, and you set it up once on each device.
+
 Whoever has an unused link can ask to be let in for ten minutes. Send it only to your own device, and click "Allow" only if both screens show the same six digits.
 
 The link opens a page on GitHub Pages. Anyone who takes over GitHub or the account that owns this repository could change that page and misuse the session of a person who opens it. "Other ways" avoids GitHub.
