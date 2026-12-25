@@ -49,8 +49,30 @@ OFF='disable --now remoteline-capture.service;'; KEPT='restart remoteline-captur
 [[ "$(configured "")" == "" ]] || fail "the capture service is turned on when it is installed"
 [[ "$(configured 0.9.6)" == "$OFF"* ]] || fail "the capture service of an earlier package stays on"
 [[ "$(configured 0.9.7)" == "$KEPT" ]] || fail "the capture service somebody turned on is not kept"
-rm /usr/local/bin/systemctl; rmdir /run/systemd/system; hash -r
 echo "smoke: OK: the capture service"
+
+# From PhoLink: for who runs it, its service is stopped (killed alone, it would
+# be started again for ever, its file being gone), then the new one started.
+# Not for who does not run it, nor for root.
+RUNS=(/run/user/0 /run/user/7001 /run/user/7002 /run/user/7003 /run/user/none)
+mkdir -p "${RUNS[@]}"
+cat > /usr/local/bin/systemctl <<EOF
+#!/bin/sh
+echo "\$*" >> "$SAID"
+case "\$*" in
+    *machine=7002@*show*pholink.service*) echo inactive ;;
+    *machine=7003@*show*pholink.service*) echo activating ;;
+    *show*pholink.service*) echo active ;;
+esac
+EOF
+: > "$SAID"; sh /var/lib/dpkg/info/remoteline.postinst configure "" 2>/dev/null || fail "postinst, from PhoLink"
+for uid in 7001 7003; do
+    [[ "$(grep -E -- "--machine=$uid@.host .*(stop|start|daemon-reload)" "$SAID" | sed 's/.*@\.host //' | tr '\n' ';')" == 'stop pholink.service;daemon-reload;start remoteline.service;' ]] \
+        || { cat "$SAID"; fail "PhoLink's service is not replaced by the new one"; }
+done
+grep -E 'machine=(0|7002|none)@.* (stop|start) ' "$SAID" && fail "a service is started for who did not run PhoLink"
+rmdir "${RUNS[@]}"; rm /usr/local/bin/systemctl; rmdir /run/systemd/system; hash -r
+echo "smoke: OK: in the place of PhoLink"
 
 # With the window.
 apt-get install -y --no-install-recommends $(dpkg-deb -f "${DEBS[0]}" Recommends | tr ',' '\n' | grep -i qt | sed 's/(.*)//; s/|.*//; s/ //g' | while read -r p; do if apt-cache policy "$p" | grep -q "Candidate: [0-9]"; then echo "$p"; else echo "${p/t64/}"; fi; done) >"$STAGE/apt.log" 2>&1 || { tail -40 "$STAGE/apt.log"; fail "the window's Qt does not install"; }

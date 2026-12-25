@@ -94,8 +94,26 @@ if [ "$1" = configure ]; then
             || rm -rf /var/lib/remoteline.moving
         MOVED_FROM_PHOLINK=1
     fi
-    # A program of the old name still running keeps the port: it is ended, and
-    # the new one starts at the next login (or: systemctl --user start remoteline).
+    # A program of the old name still running keeps the port: it is ended. Where
+    # it is a user's service, that is stopped first (killed alone, systemd would
+    # start it again for ever, its file being gone), and the new one takes its
+    # place below; the window comes back at the next login or from the menu.
+    user_service() { # <uid> <systemctl arguments>
+        of="$1"; shift
+        timeout 30 systemctl --user --machine="$of@.host" "$@" </dev/null 2>/dev/null
+    }
+    HAD_PHOLINK=
+    if [ -d /run/systemd/system ]; then
+        for dir in /run/user/*; do
+            uid="${dir#/run/user/}"
+            case "$uid" in 0|*[!0-9]*) continue ;; esac
+            case "$(user_service "$uid" show --property=ActiveState --value pholink.service)" in
+                active|activating|reloading)
+                    HAD_PHOLINK="$HAD_PHOLINK $uid"
+                    user_service "$uid" stop pholink.service >/dev/null || true ;;
+            esac
+        done
+    fi
     pkill -x pholink >/dev/null 2>&1 || true
     pkill -x pholink-helper >/dev/null 2>&1 || true
     if command -v systemd-sysusers >/dev/null; then
@@ -133,6 +151,11 @@ if [ "$1" = configure ]; then
             fi
             systemctl try-restart remoteline-system.service >/dev/null 2>&1 || true
         fi
+        for uid in $HAD_PHOLINK; do
+            user_service "$uid" daemon-reload >/dev/null || true
+            user_service "$uid" start remoteline.service >/dev/null \
+                || echo "RemoteLine could not be started in the place of PhoLink for user $uid: it starts at the next login" >&2
+        done
     fi
 fi
 EOF
