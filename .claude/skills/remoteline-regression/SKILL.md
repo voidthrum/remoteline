@@ -56,7 +56,7 @@ Run `--session` when the change touches `viewer.js`, `app.js`, `way.js`, `phone.
 ## Flaky here (not a regression until it fails twice)
 
 - `web::shell::` tests fail now and then on a busy computer when run beside others; `check.sh` runs them alone, one at a time, and tries once more. The log shows `RETRY` when that happened.
-- The window test `test_aTerminalIsAcceptedWithTheMouseOnly` failed once in a full run and passed alone (4 of 4). Run it alone: `cd approval-helper/tests && QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software qmltestrunner6 -import . -input tst_window.qml Window::<name>`.
+- A window test that fails now and then: qmltestrunner names the line after the one that failed, and a dialog that just opened is not laid out yet (use `tryVerify` for sizes and line counts). One alone: `cd approval-helper/tests && QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software qmltestrunner6 -import . -input tst_window.qml Window::<name>`.
 
 ## Rationalizations
 

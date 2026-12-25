@@ -814,7 +814,8 @@ TestCase {
         bridge.approved = [];
         bridge.questions = JSON.stringify([{ id: 7, requester: "Chrome (Android) (10.0.0.9)\n" + "ế".repeat(100) + "<b>.pdf\n2.0 MB", kind: "files", timeout_s: 30 }]);
         tryVerify(() => window.approval.opened);
-        verify(asked("approvalWho").lineCount >= 4 && !asked("approvalWho").truncated && asked("approvalWho").textFormat === Text.PlainText);
+        // (Just opened it may not be laid out yet: one line, cut off.)
+        tryVerify(() => asked("approvalWho").lineCount >= 4 && !asked("approvalWho").truncated && asked("approvalWho").textFormat === Text.PlainText);
         verify(asked("approvalTitle").text.indexOf("file") > 0 && asked("approvalWarning").text.indexOf("Downloads/RemoteLine") > 0);
         tryVerify(() => asked("approvalAccept").enabled, 4000);
         mouseClick(asked("approvalAccept"));
