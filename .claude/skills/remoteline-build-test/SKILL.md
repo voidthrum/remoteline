@@ -21,6 +21,7 @@ export CARGO_TARGET_DIR=~/.cache/remoteline-target PKG_CONFIG_PATH=~/.cache/luna
 | Windows, as far as it goes here | `cargo check --locked -p approval-channel --target x86_64-pc-windows-msvc` |
 | package | `bash scripts/packaging/linux/make-deb.sh $CARGO_TARGET_DIR <out> ~/.cache/lunaris-ffmpeg` |
 | package in a clean system | `docker run --rm -v <out>:/dist:ro -v $PWD/scripts/packaging/linux/smoke-deb.sh:/s:ro ubuntu:24.04 bash /s /dist` |
+| upgrade through apt | `docker run --rm -v <out>:/dist:ro -v $PWD/scripts/packaging/linux:/p:ro ubuntu:24.04 bash /p/test-apt.sh /dist` |
 | CodeGraph hook | `python3 .claude/hooks/test_codegraph_gate.py` |
 
 ## Isolation

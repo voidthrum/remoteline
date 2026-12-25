@@ -49,7 +49,7 @@ What guards each feature, and the hole in it. Test names are in the files; ask C
 | Window: devices, settings, log, update | `Main.qml`, `bridge.rs`, `pending.rs`, `update.rs` | window (31), `contracts.py` | the real window over a real agent: only by hand |
 | Texts | `text.js` `t()` | `text.test.mjs` finds what is missing | wording itself |
 | Update and signing | `updater/`, `update.rs` | updater (21) | the real key does not exist yet |
-| Packages | `scripts/packaging/` | `smoke-deb.sh` in a clean container (`remoteline-build-test`), CI | NSIS, Windows service, never run here |
+| Packages | `scripts/packaging/` | `smoke-deb.sh` and `test-apt.sh` (upgrades through apt) in a clean container (`remoteline-build-test`), CI | NSIS, Windows service, never run here |
 
 Run `--session` when the change touches `viewer.js`, `app.js`, `way.js`, `phone.js`, `bridge.rs`, `media_hub.rs`, `listener.rs`, encoders or capture. A change of the page's look: see `remoteline-clients`.
 

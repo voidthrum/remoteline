@@ -25,7 +25,7 @@ Lunaris goes on in other directions, such as managing many computers and users, 
 
 ## Usage
 
-1. Install RemoteLine on the computer you want to control, from the [releases](https://github.com/VoidThrum/remoteline/releases). On Ubuntu 24.04+, Mint 22+ or Debian 13+: `sudo apt install ./remoteline_<version>_amd64.deb`. On Windows, run the `.exe` installer. Nobody has tried the Windows version on a real computer yet.
+1. Install RemoteLine on the computer you want to control, from the [releases](https://github.com/VoidThrum/remoteline/releases). On Ubuntu 24.04+, Mint 22+ or Debian 13+: `sudo apt install ./remoteline_<version>_amd64.deb`. On Windows, run the `.exe` installer. Nobody has tried the Windows version on a real computer yet. Later versions: see "Updates" below.
 2. Open RemoteLine from the menu and click "Let another device control this computer". Windows asks for an administrator first. The link is now on your clipboard.
 
    <img src="docs/images/1-ready.png" width="300" alt="The RemoteLine window, ready"> <img src="docs/images/2-link.png" width="300" alt="The window after the link is copied">
@@ -102,9 +102,17 @@ Whoever is in control has the mouse, so they can close the banner too. The icon 
 
 The tray icon has to run for this. If you close it, on Linux the agent sends a normal desktop notification instead (with `notify-send`, package `libnotify-bin`), which the desktop may hide; on Windows, and with the system service on Linux, there is none. On Wayland the desktop decides where the banner goes. A locked screen covers it.
 
+### Updates
+
+On Linux, from 0.9.18 on, RemoteLine is updated with the rest of the system: by the Update Manager, or by `sudo apt update && sudo apt upgrade`. Installing the package adds the source `/etc/apt/sources.list.d/remoteline.sources`, which reads this repository's latest release, and the key that release must be signed with. To turn it off, change `Enabled: yes` to `Enabled: no` in that file; later packages leave it as you set it. Versions up to 0.9.17 have no source, so install 0.9.18 or newer by hand once.
+
+An update ends a session that is under way: RemoteLine starts again, and you sign in anew.
+
+On Windows, the window tells you about a new version and downloads it.
+
 ### Lock the screen when the other device leaves (Linux)
 
-Turn on "Lock the screen when the other device disconnects" in the settings, or run `remoteline set lock on` and start RemoteLine again. Ten seconds after the device in control is gone, RemoteLine asks the desktop to lock the screen. Pressing Disconnect at the computer does not lock it. It goes through `loginctl`, which GNOME and KDE answer; it has not yet been tried on a real desktop.
+Turn on "Lock the screen when the other device disconnects" in the settings, or run `remoteline set lock on` and start RemoteLine again. Ten seconds after the device in control is gone, RemoteLine asks the desktop to lock the screen. Pressing Disconnect at the computer does not lock it. It goes through `loginctl`, which GNOME and KDE answer; on Linux Mint (Cinnamon) that command locks the screen too. The whole of it, a device leaving and the screen locking, has only run in tests.
 
 ### A picture of the screen, and the page as an app
 
@@ -327,7 +335,7 @@ Some other things to know:
 - A terminal that is set to "Always" lets that device run any command as the computer's user. Stealing the device and knowing the password is then enough.
 - Whoever is in control can do anything the person at the computer can, including adding devices.
 - On Windows the service that runs as SYSTEM also serves the port. Separating the two is not done yet.
-- RemoteLine does not update itself. There is no release signing key yet.
+- On Linux the package adds RemoteLine's own apt source, so new versions come with the system's updates, as root. Whoever holds the apt key and can publish releases here can run code on every computer that uses it. "Updates" above says how to turn it off.
 
 The design is described, in Vietnamese, in [`docs/superpowers/specs`](docs/superpowers/specs/2026-11-30-remoteline-easy-design.md).
 

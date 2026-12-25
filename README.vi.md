@@ -25,7 +25,7 @@ Lunaris vẫn đi theo những hướng khác, như quản lý nhiều máy và 
 
 ## Cách dùng
 
-1. Cài RemoteLine trên máy muốn điều khiển, lấy từ [trang phát hành](https://github.com/VoidThrum/remoteline/releases). Trên Ubuntu 24.04+, Mint 22+ hoặc Debian 13+: `sudo apt install ./remoteline_<phiên bản>_amd64.deb`. Trên Windows, chạy bộ cài `.exe`. Chưa ai thử bản Windows trên máy thật.
+1. Cài RemoteLine trên máy muốn điều khiển, lấy từ [trang phát hành](https://github.com/VoidThrum/remoteline/releases). Trên Ubuntu 24.04+, Mint 22+ hoặc Debian 13+: `sudo apt install ./remoteline_<phiên bản>_amd64.deb`. Trên Windows, chạy bộ cài `.exe`. Chưa ai thử bản Windows trên máy thật. Các bản sau thì xem "Cập nhật" bên dưới.
 2. Mở RemoteLine từ menu và bấm "Cho máy khác điều khiển". Windows sẽ hỏi quyền quản trị trước. Link đã nằm trong clipboard.
 
    <img src="docs/images/1-ready.png" width="300" alt="Cửa sổ RemoteLine, sẵn sàng"> <img src="docs/images/2-link.png" width="300" alt="Cửa sổ sau khi đã copy link">
@@ -102,9 +102,17 @@ Người đang điều khiển có chuột, nên họ cũng đóng được bi�
 
 Biểu tượng ở khay phải đang chạy thì mới có biểu ngữ. Nếu bạn đóng nó, trên Linux agent gửi một thông báo desktop thường (qua `notify-send`, gói `libnotify-bin`), desktop có thể giấu thông báo ấy; trên Windows, và với dịch vụ hệ thống trên Linux, thì không có gì. Trên Wayland, desktop quyết định biểu ngữ nằm ở đâu. Màn hình khóa sẽ che nó.
 
+### Cập nhật
+
+Trên Linux, từ bản 0.9.18, RemoteLine được cập nhật cùng hệ thống: qua Trình quản lý cập nhật, hoặc bằng `sudo apt update && sudo apt upgrade`. Khi cài, gói thêm nguồn `/etc/apt/sources.list.d/remoteline.sources`, trỏ tới bản phát hành mới nhất ở đây, và khóa dùng để kiểm chữ ký của bản đó. Muốn tắt thì đổi `Enabled: yes` thành `Enabled: no` trong file ấy; các gói sau giữ nguyên lựa chọn của bạn. Từ 0.9.17 trở về trước chưa có nguồn này, nên phải tự cài 0.9.18 hoặc mới hơn một lần.
+
+Cập nhật làm đứt phiên đang chạy: RemoteLine khởi động lại và bạn phải đăng nhập lại.
+
+Trên Windows, cửa sổ RemoteLine báo khi có bản mới và tải về.
+
 ### Khoá màn hình khi thiết bị kia rời đi (Linux)
 
-Bật "Khoá màn hình khi thiết bị kia ngắt kết nối" trong cài đặt, hoặc chạy `remoteline set lock on` rồi khởi động lại RemoteLine. Mười giây sau khi thiết bị đang điều khiển không còn nữa, RemoteLine yêu cầu desktop khoá màn hình. Bấm Ngắt ngay tại máy thì không khoá. Lệnh đi qua `loginctl`, GNOME và KDE có nhận; chưa thử trên desktop thật.
+Bật "Khoá màn hình khi thiết bị kia ngắt kết nối" trong cài đặt, hoặc chạy `remoteline set lock on` rồi khởi động lại RemoteLine. Mười giây sau khi thiết bị đang điều khiển không còn nữa, RemoteLine yêu cầu desktop khoá màn hình. Bấm Ngắt ngay tại máy thì không khoá. Lệnh đi qua `loginctl`, GNOME và KDE có nhận; trên Linux Mint (Cinnamon) lệnh đó cũng khoá được màn hình. Cả quá trình, từ lúc thiết bị rời đi đến lúc màn hình khoá, mới chỉ chạy trong test.
 
 ### Chụp màn hình, và cài trang như một app
 
@@ -327,7 +335,7 @@ Một số điều khác cần biết:
 - Terminal đặt ở "Luôn cho" cho thiết bị đó chạy mọi lệnh với quyền của người dùng trên máy. Khi đó chỉ cần trộm thiết bị và biết mật khẩu là đủ.
 - Ai đang điều khiển làm được mọi việc người ngồi ở máy làm được, kể cả thêm thiết bị.
 - Trên Windows, dịch vụ chạy dưới quyền SYSTEM cũng phục vụ cổng. Việc tách hai phần chưa làm.
-- RemoteLine không tự cập nhật. Chưa có khóa ký bản phát hành.
+- Trên Linux, gói cài thêm nguồn apt riêng của RemoteLine, nên bản mới lên cùng cập nhật của hệ thống, với quyền root. Ai giữ khóa apt và phát hành được ở đây thì chạy được mã trên mọi máy dùng nguồn đó. Phần "Cập nhật" ở trên nói cách tắt.
 
 Thiết kế được mô tả, bằng tiếng Việt, trong [`docs/superpowers/specs`](docs/superpowers/specs/2026-11-30-remoteline-easy-design.md).
 

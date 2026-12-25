@@ -23,6 +23,11 @@ install -Dm644 "$HOST/60-remoteline.conf" "$DEST/usr/lib/modules-load.d/remoteli
 install -Dm644 "$HOST/remoteline-capture.service" "$DEST/usr/lib/systemd/system/remoteline-capture.service"
 # ufw knows it by name: `ufw allow remoteline`. Not opened by itself.
 install -Dm644 "$HERE/ufw-profile" "$DEST/etc/ufw/applications.d/remoteline"
+# Newer versions come with the system's updates (make-apt.sh writes the list).
+# Both under /etc: they stay together when the package is removed, and go
+# together when it is purged.
+install -Dm644 "$HERE/remoteline.sources" "$DEST/etc/apt/sources.list.d/remoteline.sources"
+install -Dm644 "$HERE/remoteline-archive.asc" "$DEST/etc/apt/keyrings/remoteline.asc"
 install -Dm644 "$ROOT/approval-helper/remoteline-helper.desktop" "$DEST/etc/xdg/autostart/remoteline.desktop"
 install -Dm644 "$ROOT/approval-helper/remoteline.desktop" "$DEST/usr/share/applications/remoteline.desktop"
 install -Dm644 "$ROOT/approval-helper/qml/icons/icon.png" "$DEST/usr/share/icons/hicolor/256x256/apps/remoteline.png"

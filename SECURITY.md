@@ -4,7 +4,7 @@ RemoteLine gives full control of a computer, so please report anything that weak
 
 ## Supported versions
 
-Only the [latest release](https://github.com/VoidThrum/remoteline/releases) gets security fixes. There are no fixes for older versions: install the new one. RemoteLine does not update itself, so watch the releases of this repository if you use it.
+Only the [latest release](https://github.com/VoidThrum/remoteline/releases) gets security fixes. There are no fixes for older versions: install the new one. On Linux, from 0.9.18 on, it comes with the system's updates; on Windows the window tells you about it.
 
 The Windows version is experimental: it has never run on a real computer. Releases before 0.9.5 were pre-releases.
 
@@ -54,7 +54,7 @@ These are known limits, described in the [README](README.md):
 - a device that was paired before 0.9.6 keeps that pairing until it is paired again: somebody who could change its link on the way, and was on the same network, may stand in between
 - on a LAN, the self-signed page is only safe if the fingerprint is compared
 - the warning does not appear on Windows, or with the system service on Linux, while the RemoteLine icon is closed
-- there is no release signing key yet; releases have checksums and GitHub attestations
+- the keys that sign releases and the list for apt are secrets of the workflow on GitHub; whoever controls the repository can publish an update
 - opening the ports to the Internet is not supported
 
 ## Problems that come from Lunaris

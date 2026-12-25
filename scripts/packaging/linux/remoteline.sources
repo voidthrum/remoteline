@@ -1,0 +1,7 @@
+# RemoteLine's own updates, with the rest of the system's. To turn them off,
+# change "yes" to "no": upgrades keep what is written here.
+Enabled: yes
+Types: deb
+URIs: https://github.com/VoidThrum/remoteline/releases/
+Suites: latest/download/
+Signed-By: /etc/apt/keyrings/remoteline.asc

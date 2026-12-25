@@ -105,6 +105,9 @@ jobs:
       - name: Install and start
         run: bash scripts/packaging/linux/smoke-deb.sh dist
 
+      - name: Upgrade through apt
+        run: bash scripts/packaging/linux/test-apt.sh dist
+
   build-ffmpeg-windows:
     name: Build FFmpeg for Windows (trimmed)
     runs-on: ubuntu-latest
@@ -378,6 +381,15 @@ jobs:
           fi
           openssl pkeyutl -sign -rawin -inkey "$key" -in release/SHA256SUMS -out release/SHA256SUMS.sig
           test "$(wc -c < release/SHA256SUMS.sig)" -eq 64
+
+      # What apt reads: the package's own source points at the latest release.
+      - name: The list for apt
+        env:
+          APT_SIGNING_KEY: ${{ secrets.APT_SIGNING_KEY }}
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends apt-utils gpg gpgv
+          bash scripts/packaging/linux/make-apt.sh release
 
       # Says, signed by GitHub, which commit and workflow made these files:
       # gh attestation verify <file> --repo VoidThrum/remoteline
