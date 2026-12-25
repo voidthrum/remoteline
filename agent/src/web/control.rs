@@ -185,14 +185,15 @@ pub fn answer(web: &Web, request: Request) -> Value {
             }
             done(web.access.revoke(&id))
         }
+        // (Refused, it ends no session: nobody is excused.)
         Request::Password { password } => {
-            web.leave.excuse(web.controller.acting_conn());
-            done(web.access.set_password(&password))
+            let conn = web.controller.acting_conn();
+            done(web.access.set_password(&password).inspect(|()| web.leave.excuse(conn)))
         }
         Request::NewPassword => {
-            web.leave.excuse(web.controller.acting_conn());
+            let conn = web.controller.acting_conn();
             let password = crate::pairing::generate_password();
-            match web.access.set_password(&password) {
+            match web.access.set_password(&password).inspect(|()| web.leave.excuse(conn)) {
                 Ok(()) => json!({ "password": password }),
                 Err(e) => json!({ "error": e }),
             }
@@ -493,6 +494,9 @@ mod tests {
         let (tx, _rx) = tokio::sync::mpsc::unbounded_channel();
         assert!(web.controller.enter("gone", "e", "10.0.0.2".parse().unwrap()) && web.controller.claim("e", "gone", &tx, None).is_ok());
         assert_eq!(web.controller.acting_conn().as_deref(), Some("gone"));
+        // A password that is refused ends nothing, so it excuses nobody.
+        assert!(ask(Request::Password { password: "short".into() }).await.is_err());
+        assert_eq!(web.leave.excused(), None);
         ask(Request::Disconnect).await.unwrap();
         assert_eq!(web.leave.excused().as_deref(), Some("gone"));
         web.controller.leave("gone");

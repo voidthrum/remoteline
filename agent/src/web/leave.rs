@@ -2,6 +2,7 @@
 //! here. Watched from the controller, so that every way a connection ends
 //! counts, also a page that just vanishes.
 
+use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -10,6 +11,8 @@ use super::listener::Web;
 
 /// How long it has to come back, after a network that was lost for a moment.
 const GRACE: Duration = Duration::from_secs(10);
+/// And after this program was started again: the person has to sign in anew.
+const AFTER_RESTART: Duration = Duration::from_secs(60);
 
 #[derive(Default)]
 pub struct Leave {
@@ -59,15 +62,45 @@ impl Seen {
     }
 }
 
+/// What was seen, also by this program before it was started again (an
+/// upgrade, a crash): a file is there while a lock may be due.
+struct Watch {
+    seen: Seen,
+    file: Option<PathBuf>,
+    there: bool,
+}
+
+impl Watch {
+    fn start(file: Option<PathBuf>, now: Instant) -> Watch {
+        let there = file.as_ref().is_some_and(|f| f.exists());
+        let seen = if there { Seen { conn: Some(String::new()), gone: Some(now + AFTER_RESTART - GRACE) } } else { Seen::default() };
+        Watch { seen, file, there }
+    }
+
+    fn look(&mut self, acting: Option<String>, leave: &Leave, now: Instant) -> bool {
+        let lock = self.seen.step(acting, leave, now);
+        let due = self.seen.conn.is_some() && leave.on.load(Ordering::Relaxed);
+        if let Some(file) = self.file.as_ref().filter(|_| due != self.there) {
+            if let Err(e) = if due { std::fs::write(file, "") } else { std::fs::remove_file(file) } {
+                tracing::warn!("Web: {}: {e}", file.display());
+            }
+            self.there = due;
+        }
+        lock
+    }
+}
+
 pub fn supported() -> bool {
     cfg!(target_os = "linux")
 }
 
 pub async fn run(web: Arc<Web>) {
-    let mut seen = Seen::default();
+    // This folder goes with the login: the next one is not locked for it.
+    let folder = std::env::var_os("XDG_RUNTIME_DIR").map(PathBuf::from).filter(|d| d.is_absolute());
+    let mut watch = Watch::start(folder.map(|d| d.join("remoteline-in-control")), Instant::now());
     loop {
         tokio::time::sleep(Duration::from_secs(1)).await;
-        if seen.step(web.controller.acting_conn(), &web.leave, Instant::now()) {
+        if watch.look(web.controller.acting_conn(), &web.leave, Instant::now()) {
             lock().await;
         }
     }
@@ -140,6 +173,44 @@ mod tests {
         seen.step(Some("b".into()), &leave, at(5));
         assert!(!seen.step(None, &leave, at(30)), "gone only now");
         assert!(seen.step(None, &leave, at(40)));
+    }
+
+    /// This program ends while a device is in control (an upgrade, a crash):
+    /// the next one knows, and locks unless the device is back in time.
+    #[test]
+    fn a_restart_does_not_forget_who_was_in_control() {
+        let file = std::env::temp_dir().join(format!("rl-leave-{}", uuid::Uuid::new_v4().simple()));
+        let (leave, t) = (on(), Instant::now());
+        let at = |s: u64| t + Duration::from_secs(s);
+        let start = |s: u64| Watch::start(Some(file.clone()), at(s));
+
+        let mut first = start(0);
+        assert!(!first.look(None, &leave, at(0)) && !file.exists());
+        first.look(a(), &leave, at(1));
+        assert!(file.exists());
+        // It does not come back.
+        let mut next = start(2);
+        assert!(!next.look(None, &leave, at(3)) && !next.look(None, &leave, at(61)), "it has to sign in again");
+        assert!(file.exists(), "another restart now does not forget it either");
+        assert!(next.look(None, &leave, at(62)));
+        assert!(!file.exists() && !start(63).look(None, &leave, at(500)), "once");
+        // It does.
+        start(500).look(a(), &leave, at(501));
+        let mut next = start(502);
+        next.look(None, &leave, at(503));
+        next.look(Some("b".into()), &leave, at(540));
+        assert!(!next.look(None, &leave, at(600)) && next.look(None, &leave, at(610)));
+        // Ended here, or turned off: nothing is left for the next one.
+        let mut watch = start(700);
+        watch.look(a(), &leave, at(700));
+        leave.excuse(a());
+        watch.look(None, &leave, at(701));
+        assert!(!file.exists());
+        watch.look(Some("c".into()), &leave, at(702));
+        assert!(file.exists());
+        leave.on.store(false, Ordering::Relaxed);
+        watch.look(Some("c".into()), &leave, at(703));
+        assert!(!file.exists());
     }
 
     #[test]

@@ -29,6 +29,10 @@ lost) and nobody takes control within 10 seconds, the screen is locked.
 Not when the person at the computer disconnects them: they are there.
 A device that only looks does not count.
 
+If RemoteLine itself is started again meanwhile (an upgrade, a crash), it still
+knows: a file in `$XDG_RUNTIME_DIR` is there while a lock may be due. The
+device then has 60 seconds, because it has to sign in again.
+
 Linux only: `loginctl lock-session` for the user's graphical session, which
 GNOME and KDE answer. A desktop that does not listen to logind stays unlocked,
 and the log says when the command failed. Windows and macOS do not offer the
