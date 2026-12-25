@@ -102,6 +102,16 @@ Whoever is in control has the mouse, so they can close the banner too. The icon 
 
 The tray icon has to run for this. If you close it, on Linux the agent sends a normal desktop notification instead (with `notify-send`, package `libnotify-bin`), which the desktop may hide; on Windows, and with the system service on Linux, there is none. On Wayland the desktop decides where the banner goes. A locked screen covers it.
 
+### Lock the screen when the other device leaves (Linux)
+
+Turn on "Lock the screen when the other device disconnects" in the settings, or run `remoteline set lock on` and start RemoteLine again. Ten seconds after the device in control is gone, RemoteLine asks the desktop to lock the screen. Pressing Disconnect at the computer does not lock it. It goes through `loginctl`, which GNOME and KDE answer; it has not yet been tried on a real desktop.
+
+### A picture of the screen, and the page as an app
+
+"Take a picture of the screen" in the menu saves what you see as a PNG on the device that controls. The computer is told nothing.
+
+The browser can install the page as an app: look for "Install" or "Add to Home screen" in its menu. On an iPhone the installed app keeps its own list, so add your computers again there. Installing has not been tried on a real phone.
+
 ### On a phone
 
 Drag one finger to move the pointer and tap to click. The bar at the bottom has the keyboard, the chat and the picture settings. Its ⋮ button switches between touchpad and direct touch, and lists the gestures.
@@ -209,6 +219,7 @@ RemoteLine uses TCP 6868 and UDP 6868-6888. If ufw is on, the window offers to o
 | `remoteline password [--random]` | change the password, sign every device out |
 | `remoteline status` | addresses and state |
 | `remoteline set clipboard on` | share the clipboard (off by default) |
+| `remoteline set lock on` | lock the screen when the other device leaves (off by default) |
 
 The page and the window are in English and Vietnamese, depending on the language of the browser and the system.
 

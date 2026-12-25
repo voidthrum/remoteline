@@ -618,7 +618,30 @@ export class Viewer {
     $('encoder').value = this.chosen;
     on($('encoder'), 'change', (e) => { this.chosen = e.target.value; keep('encoder', this.chosen); v.focus(); this.request(); });
     on($('display'), 'change',(e) => { this.display = e.target.value; keep('display', this.display); v.focus(); this.request(); });
+    on($('shot'), 'click', () => { this.menu(false); v.focus(); this.shot(); });
     on($('leave'), 'click', () => this.end(t('Đã ngắt.'), true));
+  }
+
+  /** The picture as it is now, saved on this device. The computer hears nothing. */
+  shot() {
+    const v = this.video;
+    if (!v.videoWidth) { this.tell(t('Chưa có hình để chụp.')); return; }
+    const canvas = document.createElement('canvas');
+    canvas.width = v.videoWidth;
+    canvas.height = v.videoHeight;
+    canvas.getContext('2d').drawImage(v, 0, 0);
+    const two = (n) => String(n).padStart(2, '0');
+    const d = new Date();
+    const name = `RemoteLine ${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())} ${two(d.getHours())}.${two(d.getMinutes())}.${two(d.getSeconds())}.png`;
+    canvas.toBlob((blob) => {
+      if (!blob) return;
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(blob);
+      link.download = name;
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(link.href), 60000);
+      this.tell(t('Đã chụp màn hình.'));
+    }, 'image/png');
   }
 
   showDisplays() {

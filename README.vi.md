@@ -102,6 +102,16 @@ Người đang điều khiển có chuột, nên họ cũng đóng được bi�
 
 Biểu tượng ở khay phải đang chạy thì mới có biểu ngữ. Nếu bạn đóng nó, trên Linux agent gửi một thông báo desktop thường (qua `notify-send`, gói `libnotify-bin`), desktop có thể giấu thông báo ấy; trên Windows, và với dịch vụ hệ thống trên Linux, thì không có gì. Trên Wayland, desktop quyết định biểu ngữ nằm ở đâu. Màn hình khóa sẽ che nó.
 
+### Khoá màn hình khi thiết bị kia rời đi (Linux)
+
+Bật "Khoá màn hình khi thiết bị kia ngắt kết nối" trong cài đặt, hoặc chạy `remoteline set lock on` rồi khởi động lại RemoteLine. Mười giây sau khi thiết bị đang điều khiển không còn nữa, RemoteLine yêu cầu desktop khoá màn hình. Bấm Ngắt ngay tại máy thì không khoá. Lệnh đi qua `loginctl`, GNOME và KDE có nhận; chưa thử trên desktop thật.
+
+### Chụp màn hình, và cài trang như một app
+
+"Chụp màn hình" trong menu lưu hình bạn đang thấy thành file PNG trên thiết bị đang điều khiển. Máy kia không được báo gì.
+
+Trình duyệt cài được trang này như một app: tìm "Cài đặt" hoặc "Thêm vào màn hình chính" trong menu của nó. Trên iPhone, app đã cài giữ danh sách riêng, nên phải thêm máy lại ở đó. Chưa thử cài trên điện thoại thật.
+
 ### Trên điện thoại
 
 Kéo một ngón để di chuột, chạm để bấm. Thanh ở dưới có bàn phím, chat và cài đặt hình. Nút ⋮ của nó chuyển giữa touchpad và chạm trực tiếp, và liệt kê các cử chỉ.
@@ -209,6 +219,7 @@ RemoteLine dùng TCP 6868 và UDP 6868-6888. Nếu ufw đang bật, cửa sổ �
 | `remoteline password [--random]` | đổi mật khẩu, đăng xuất mọi thiết bị |
 | `remoteline status` | địa chỉ và trạng thái |
 | `remoteline set clipboard on` | chia sẻ clipboard (mặc định tắt) |
+| `remoteline set lock on` | khoá màn hình khi thiết bị kia rời đi (mặc định tắt) |
 
 Trang và cửa sổ có tiếng Anh và tiếng Việt, theo ngôn ngữ của trình duyệt và hệ thống.
 

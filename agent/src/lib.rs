@@ -410,6 +410,7 @@ pub async fn run_agent(config: AgentConfig) -> Result<(), Box<dyn std::error::Er
     if let Some(site) = &site {
         site.web.clipboard.store(config.allow_clipboard, std::sync::atomic::Ordering::Relaxed);
         share::set_on(config.allow_clipboard);
+        site.web.leave.on.store(config.lock_on_leave, std::sync::atomic::Ordering::Relaxed);
         site.web.wol.on.store(config.wake_others, std::sync::atomic::Ordering::Relaxed);
         if dir.is_some() {
             let _ = site.web.config.set(crate::pairing::config_path().to_string());
@@ -422,6 +423,9 @@ pub async fn run_agent(config: AgentConfig) -> Result<(), Box<dyn std::error::Er
         tasks.0.push(tokio::spawn(web::terminal::watch(site.web.clone())));
         approval::set_web(&site.web);
         tasks.0.push(tokio::spawn(web::remind::run(site.web.clone())));
+        if web::leave::supported() {
+            tasks.0.push(tokio::spawn(web::leave::run(site.web.clone())));
+        }
     }
     if let (Some(site), Some(dir)) = (&site, &dir) {
         tasks.0.push(tokio::spawn(web::control::serve(dir.join(web::control::SOCKET), site.web.clone())));

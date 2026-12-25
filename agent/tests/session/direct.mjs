@@ -1,7 +1,9 @@
 // RemoteLine's page on GitHub, as it will be there (its files put in the place of
 // what the site serves), through a real browser; see run.sh.
 import { spawn } from 'node:child_process';
-import { readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { createConnection } from 'node:net';
 const [,, H, cdp, page] = process.argv;
 const SITE = 'https://voidthrum.github.io';
@@ -16,7 +18,7 @@ const ws = new WebSocket((await (await fetch(`http://127.0.0.1:${cdp}/json/versi
 await new Promise((r) => { ws.onopen = r; });
 let n = 0; const wait = {}; const logs = [];
 const c = (method, params = {}, sessionId = s) => new Promise((r) => { wait[++n] = r; ws.send(JSON.stringify({ id: n, method, params, sessionId: sessionId || undefined })); });
-const TYPES = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8' };
+const TYPES = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8', webmanifest: 'application/manifest+json', png: 'image/png' };
 const asked = [];
 ws.onmessage = (m) => {
   const d = JSON.parse(m.data);
@@ -76,6 +78,18 @@ await ev(`document.getElementById('menuButton').click();document.getElementById(
 check('the bar folds to one button, and the menu goes with it', await barIs() === 'false,false,false,true,true' && !await ev(on('menu')), await barIs());
 await ev(`document.getElementById('unfold').click()`); await sleep(200);
 check('and comes back', await barIs() === 'true,true,true,false,false', await barIs());
+// A picture of the screen is saved on this device, as a download.
+const saved = mkdtempSync(join(tmpdir(), 'remoteline-shot-'));
+await c('Browser.setDownloadBehavior', { behavior: 'allow', downloadPath: saved }, '');
+await ev(`document.getElementById('menuButton').click();document.getElementById('shot').click()`);
+const screen = JSON.parse(await ev(`JSON.stringify([document.getElementById('video').videoWidth,document.getElementById('video').videoHeight])`));
+let picture = [];
+for (let i = 0; i < 50 && !picture.length; i++) { await sleep(100); picture = readdirSync(saved).filter((f) => f.endsWith('.png')); }
+const png = picture.length ? readFileSync(join(saved, picture[0])) : Buffer.alloc(24);
+check('a picture of the screen is saved, as large as the screen', /^RemoteLine \d{4}-\d\d-\d\d \d\d\.\d\d\.\d\d\.png$/.test(picture[0]) && png.readUInt32BE(16) === screen[0] && png.readUInt32BE(20) === screen[1], `${picture} ${png.readUInt32BE(16)}x${png.readUInt32BE(20)}`);
+rmSync(saved, { recursive: true, force: true });
+const installable = (await c('Page.getAppManifest')).result;
+check('the page can be installed: its manifest is read without complaint', installable.url.endsWith('/manifest.webmanifest') && installable.errors.length === 0 && installable.data.includes('icon-512'), JSON.stringify(installable.errors));
 console.log(await ev('lunaris.stats().then(JSON.stringify)'));
 await ev(`document.getElementById('leave').click()`);
 check('left', await until(on('in')), await text('message')); await shot('left');

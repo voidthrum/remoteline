@@ -12,6 +12,7 @@ pub mod control;
 pub mod direct;
 pub mod files;
 pub mod inbox;
+pub mod leave;
 pub mod listener;
 pub mod log;
 pub mod net;
@@ -60,7 +61,7 @@ pub fn open(dir: Option<&Path>) -> Result<Site, String> {
     };
     // The host name, not the display name: it is what a browser is given.
     let computer = hostname::get().map(|h| h.to_string_lossy().into_owned()).unwrap_or_default();
-    Ok(Site { web: Arc::new(Web { access: Arc::new(access), controller: Controller::default(), computer, addresses: Default::default(), clipboard: Default::default(), certs, direct_port: Default::default(), config: Default::default(), chat: Default::default(), notices: Default::default(), terminal: Default::default(), wol: Default::default(), files: Default::default() }), tls: tls.acceptor })
+    Ok(Site { web: Arc::new(Web { access: Arc::new(access), controller: Controller::default(), computer, addresses: Default::default(), clipboard: Default::default(), certs, direct_port: Default::default(), config: Default::default(), chat: Default::default(), notices: Default::default(), terminal: Default::default(), wol: Default::default(), files: Default::default(), leave: Default::default() }), tls: tls.acceptor })
 }
 
 /// IPv6 and IPv4; IPv4 alone where IPv6 is off.

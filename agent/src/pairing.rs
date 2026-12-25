@@ -14,6 +14,10 @@ pub struct AgentConfig {
     /// until asked for.
     #[serde(default)]
     pub wake_others: bool,
+    /// Lock the screen when the device in control goes (Linux). Off until
+    /// asked for.
+    #[serde(default)]
+    pub lock_on_leave: bool,
     /// Screen capture on a Linux Wayland session: "auto" (the default: the
     /// capture service without a prompt when installed, else KMS, else the
     /// portal) or "portal" (always the XDG portal: the person here approves

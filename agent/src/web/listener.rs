@@ -406,6 +406,12 @@ impl Controller {
         self.lock().holder.as_ref().map(|h| h.conn.clone()).unwrap_or_default()
     }
 
+    /// The connection in control, not one that only looks.
+    pub(super) fn acting_conn(&self) -> Option<String> {
+        let control = self.lock();
+        control.holder.as_ref().filter(|h| !control.lookers.contains(&h.conn)).map(|h| h.conn.clone())
+    }
+
     pub fn holder(&self) -> Option<super::remind::Who> {
         let control = self.lock();
         let holder = control.holder.as_ref()?;
@@ -476,6 +482,7 @@ pub struct Web {
     pub files: super::files::Files,
     /// Where settings are kept (nowhere in tests).
     pub config: std::sync::OnceLock<String>,
+    pub leave: super::leave::Leave,
 }
 
 impl Web {
@@ -774,6 +781,7 @@ async fn connection(stream: TcpStream, ip: IpAddr, slot: Arc<Slot>, tls: tokio_r
 
 fn router(shared: Shared) -> Router {
     let file = |body: &'static str, kind: &'static str| get(move || async move { ([(header::CONTENT_TYPE, kind)], body) });
+    let picture = |body: &'static [u8]| get(move || async move { ([(header::CONTENT_TYPE, "image/png")], body) });
     Router::new()
         .route("/", file(include_str!("page/index.html"), "text/html; charset=utf-8"))
         .route("/app.js", file(include_str!("page/app.js"), "text/javascript; charset=utf-8"))
@@ -800,6 +808,9 @@ fn router(shared: Shared) -> Router {
         .route("/passkey.js", file(include_str!("page/passkey.js"), "text/javascript; charset=utf-8"))
         .route("/way.js", file(include_str!("page/way.js"), "text/javascript; charset=utf-8"))
         .route("/style.css", file(include_str!("page/style.css"), "text/css; charset=utf-8"))
+        .route("/manifest.webmanifest", file(include_str!("page/manifest.webmanifest"), "application/manifest+json"))
+        .route("/icon-192.png", picture(include_bytes!("page/icon-192.png")))
+        .route("/icon-512.png", picture(include_bytes!("page/icon-512.png")))
         .route("/api/state", get(state))
         .route("/api/pair", post(pair))
         .route("/api/pair-link", post(pair_link))
@@ -827,7 +838,7 @@ async fn guard(State(shared): State<Shared>, Extension(peer): Extension<Peer>, r
     };
     let headers = response.headers_mut();
     for (name, value) in [
-        (header::CONTENT_SECURITY_POLICY, "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"),
+        (header::CONTENT_SECURITY_POLICY, "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"),
         (header::X_FRAME_OPTIONS, "DENY"),
         (header::X_CONTENT_TYPE_OPTIONS, "nosniff"),
         (header::REFERRER_POLICY, "no-referrer"),
@@ -1618,7 +1629,7 @@ mod tests {
         let cert = tls.cert_hash.iter().map(|b| format!("{b:02x}")).collect();
         let access = Arc::new(Access::open(file, cert).unwrap());
         access.set_password(PW).unwrap();
-        let web = Arc::new(Web { access, controller: Controller::default(), computer: "den-pc".into(), addresses: Default::default(), clipboard: Default::default(), certs: None, direct_port: Default::default(), config: Default::default(), chat: Default::default(), notices: Default::default(), terminal: Default::default(), wol: Default::default(), files: Default::default() });
+        let web = Arc::new(Web { access, controller: Controller::default(), computer: "den-pc".into(), addresses: Default::default(), clipboard: Default::default(), certs: None, direct_port: Default::default(), config: Default::default(), chat: Default::default(), notices: Default::default(), terminal: Default::default(), wol: Default::default(), files: Default::default(), leave: Default::default() });
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let addr = listener.local_addr().unwrap();
         let (tx, inbound) = mpsc::unbounded_channel();
@@ -3163,7 +3174,9 @@ mod tests {
         };
         let refused = |m: Option<SignalingMessage>| matches!(m, Some(SignalingMessage::WokeOther { status, .. }) if status == "refused");
         assert!(refused(straight("x", &b.id, 10)) && refused(straight(&token, "nobody", 10)));
-        assert!(straight(&token, &b.id, 20).is_none(), "taken: it answers when it was sent");
+        // Taken: it answers when it was sent, which may be before we look here.
+        let taken = straight(&token, &b.id, 20);
+        assert!(matches!(&taken, None | Some(SignalingMessage::WokeOther { .. })) && !refused(taken));
         tokio::time::sleep(Duration::from_millis(100)).await;
         s.web.wol.sent.lock().unwrap().truncate(1);
         // Who may only look: not, and is not told the cards.

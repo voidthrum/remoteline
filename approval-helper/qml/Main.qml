@@ -1150,6 +1150,14 @@ ApplicationWindow {
                         Said { name: window.t("Received files", "File đã nhận"); more: visible ? window.state.files_dir : "" }
                         Act { objectName: "openReceived"; text: window.t("Open the folder", "Mở thư mục"); onClicked: window.openFolder("file://" + window.state.files_dir.split("/").map(encodeURIComponent).join("/")) }
                     }
+                    Rule { visible: lockOnLeave.visible }
+                    Setting {
+                        id: lockOnLeave
+                        objectName: "lockOnLeave"
+                        visible: window.state.lock_on_leave !== undefined && window.state.lock_on_leave !== null
+                        Said { name: window.t("Lock the screen when the other device disconnects", "Khoá màn hình khi thiết bị kia ngắt kết nối"); more: window.t("Ten seconds after it is gone. Not when you press Disconnect here.", "Mười giây sau khi nó đi. Không khoá khi bạn bấm Ngắt ở đây.") }
+                        Toggle { objectName: "lockOnLeaveOn"; Accessible.name: window.t("Lock the screen when the other device disconnects", "Khoá màn hình khi thiết bị kia ngắt kết nối"); checked: window.state.lock_on_leave === true; onToggled: { window.ask({ cmd: "lock_on_leave", on: checked }); checked = Qt.binding(() => window.state.lock_on_leave === true) } }
+                    }
                     Rule { visible: wakeOthers.visible }
                     Setting {
                         id: wakeOthers

@@ -59,6 +59,8 @@ pub enum Request {
     NewPassword,
     /// Clipboard sharing.
     Clipboard { on: bool },
+    /// Lock the screen when the device in control goes.
+    LockOnLeave { on: bool },
     /// Whether devices may have this computer wake others.
     WakeOthers { on: bool },
     /// Whether a browser of the person's own Tailscale may be added with the
@@ -177,9 +179,18 @@ pub fn answer(web: &Web, request: Request) -> Value {
             json!({ "devices": devices })
         }
         Request::Log { device } => json!({ "log": web.access.log.told(&device) }),
-        Request::Revoke { id } => done(web.access.revoke(&id)),
-        Request::Password { password } => done(web.access.set_password(&password)),
+        Request::Revoke { id } => {
+            if web.controller.device().as_ref() == Some(&id) {
+                web.leave.excuse(web.controller.acting_conn());
+            }
+            done(web.access.revoke(&id))
+        }
+        Request::Password { password } => {
+            web.leave.excuse(web.controller.acting_conn());
+            done(web.access.set_password(&password))
+        }
         Request::NewPassword => {
+            web.leave.excuse(web.controller.acting_conn());
             let password = crate::pairing::generate_password();
             match web.access.set_password(&password) {
                 Ok(()) => json!({ "password": password }),
@@ -187,6 +198,7 @@ pub fn answer(web: &Web, request: Request) -> Value {
             }
         }
         Request::Clipboard { on } => done(clipboard(web, on)),
+        Request::LockOnLeave { on } => done(lock_on_leave(web, on)),
         Request::WakeOthers { on: true } if !super::wol::supported() => json!({ "error": "not on this system" }),
         Request::WakeOthers { on: true } if web.controller.device().is_some() || web.terminal.is_open() => {
             json!({ "error": "somebody is in control now: press Disconnect first" })
@@ -242,6 +254,7 @@ pub fn answer(web: &Web, request: Request) -> Value {
             json!({ "ok": true })
         }
         Request::Disconnect => {
+            web.leave.excuse(web.controller.acting_conn());
             // Also the one whose terminal waits for a lost connection.
             let mut saved = Ok(());
             for device in [web.controller.device(), web.terminal.device()].into_iter().flatten() {
@@ -257,7 +270,7 @@ pub fn answer(web: &Web, request: Request) -> Value {
             let controlled_by = holder.clone().map(|id| known.iter().find(|d| d.id == id).map(|d| d.name.clone()).unwrap_or(id));
             let devices: Vec<Value> = known.iter().map(|d| of_device(web, d, holder.as_deref())).collect();
             let addresses = web.addresses.lock().unwrap_or_else(|p| p.into_inner()).clone();
-            json!({ "log": true, "look_only": true, "files_supported": super::files::supported(), "files_dir": web.files.folder(), "wake_others": super::wol::supported().then(|| web.wol.is_on()), "tailnet_pairing": super::net::tailnet_supported().then(|| web.access.tailnet_pairing()), "approve_by_device": web.access.approve_by_device(), "watched": web.controller.watched(), "password": web.access.has_password(), "chat": web.chat.last(), "chat_with": web.controller.turn(), "clipboard": web.clipboard.load(std::sync::atomic::Ordering::Relaxed), "controlled_by": controlled_by, "notices": web.notices.waiting(now), "notices_of": web.notices.run, "controlled_from": web.controller.from().map(|ip| ip.to_string()), "addresses": addresses, "terminal_supported": super::shell::supported(), "terminal": web.terminal.status(web), "devices": devices, "pending": web.access.pending(now), "open": web.access.pairing_open(now) || web.access.link_open(now) })
+            json!({ "log": true, "look_only": true, "files_supported": super::files::supported(), "files_dir": web.files.folder(), "wake_others": super::wol::supported().then(|| web.wol.is_on()), "lock_on_leave": super::leave::supported().then(|| web.leave.on.load(std::sync::atomic::Ordering::Relaxed)), "tailnet_pairing": super::net::tailnet_supported().then(|| web.access.tailnet_pairing()), "approve_by_device": web.access.approve_by_device(), "watched": web.controller.watched(), "password": web.access.has_password(), "chat": web.chat.last(), "chat_with": web.controller.turn(), "clipboard": web.clipboard.load(std::sync::atomic::Ordering::Relaxed), "controlled_by": controlled_by, "notices": web.notices.waiting(now), "notices_of": web.notices.run, "controlled_from": web.controller.from().map(|ip| ip.to_string()), "addresses": addresses, "terminal_supported": super::shell::supported(), "terminal": web.terminal.status(web), "devices": devices, "pending": web.access.pending(now), "open": web.access.pairing_open(now) || web.access.link_open(now) })
         },
     }
 }
@@ -284,6 +297,13 @@ fn in_config(web: &Web, change: impl FnOnce(&mut crate::pairing::AgentConfig)) -
         change(&mut config);
         crate::pairing::save_config(&config, path).map_err(|e| format!("{path}: {e}"))?;
     }
+    Ok(())
+}
+
+fn lock_on_leave(web: &Web, on: bool) -> Result<(), String> {
+    in_config(web, |c| c.lock_on_leave = on)?;
+    web.leave.on.store(on, std::sync::atomic::Ordering::Relaxed);
+    web.access.log.put(super::log::Entry { what: "allowed".into(), detail: format!("lock on leaving {}", if on { "on" } else { "off" }), ..Default::default() });
     Ok(())
 }
 
@@ -404,7 +424,7 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("lm-{}", uuid::Uuid::new_v4().simple()));
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join(SOCKET);
-        let web = Arc::new(Web { access: Arc::new(Access::open(None, "ab01cd23ef456789".repeat(4)).unwrap()), controller: Controller::default(), computer: "x".into(), addresses: Default::default(), clipboard: Default::default(), certs: None, direct_port: Default::default(), config: Default::default(), chat: Default::default(), notices: Default::default(), terminal: Default::default(), wol: Default::default(), files: Default::default() });
+        let web = Arc::new(Web { access: Arc::new(Access::open(None, "ab01cd23ef456789".repeat(4)).unwrap()), controller: Controller::default(), computer: "x".into(), addresses: Default::default(), clipboard: Default::default(), certs: None, direct_port: Default::default(), config: Default::default(), chat: Default::default(), notices: Default::default(), terminal: Default::default(), wol: Default::default(), files: Default::default(), leave: Default::default() });
         let task = tokio::spawn(serve(path.clone(), web.clone()));
         while !path.exists() {
             tokio::time::sleep(std::time::Duration::from_millis(5)).await;
@@ -464,7 +484,19 @@ mod tests {
             assert_eq!((kept.allow_clipboard, kept.port), (on, 7000));
             assert_eq!(ask(Request::Status).await.unwrap()["clipboard"], on);
         }
-        // A device in control may let a new one in: on only while nobody is in control; off at once.
+        // Lock on leaving: kept too. Disconnect here excuses that connection.
+        for on in [true, false, true] {
+            ask(Request::LockOnLeave { on }).await.unwrap();
+            assert_eq!(crate::pairing::load_config(&file).unwrap().lock_on_leave, on);
+            assert_eq!(ask(Request::Status).await.unwrap()["lock_on_leave"], if super::super::leave::supported() { json!(on) } else { Value::Null });
+        }
+        let (tx, _rx) = tokio::sync::mpsc::unbounded_channel();
+        assert!(web.controller.enter("gone", "e", "10.0.0.2".parse().unwrap()) && web.controller.claim("e", "gone", &tx, None).is_ok());
+        assert_eq!(web.controller.acting_conn().as_deref(), Some("gone"));
+        ask(Request::Disconnect).await.unwrap();
+        assert_eq!(web.leave.excused().as_deref(), Some("gone"));
+        web.controller.leave("gone");
+        assert_eq!(web.controller.acting_conn(), None);
         assert_eq!(ask(Request::Status).await.unwrap()["approve_by_device"], false);
         let (tx, _rx) = tokio::sync::mpsc::unbounded_channel();
         assert!(web.controller.enter("c", "d", "10.0.0.1".parse().unwrap()) && web.controller.claim("d", "c", &tx, None).is_ok());

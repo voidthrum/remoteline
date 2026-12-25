@@ -18,6 +18,8 @@ pub enum SettingKey {
     Clipboard,
     /// Devices may have this computer wake others (Linux): on|off
     WakeOthers,
+    /// Lock the screen when the device in control goes (Linux): on|off
+    Lock,
     /// Screen capture on Wayland: auto|portal
     WaylandCapture,
 }
@@ -60,6 +62,13 @@ fn apply(config: &mut AgentConfig, key: SettingKey, value: &str) -> Res<()> {
         }
         SettingKey::WakeOthers => {
             config.wake_others = match value.as_str() {
+                "on" => true,
+                "off" => false,
+                _ => return Err("on or off".into()),
+            }
+        }
+        SettingKey::Lock => {
+            config.lock_on_leave = match value.as_str() {
                 "on" => true,
                 "off" => false,
                 _ => return Err("on or off".into()),
@@ -365,6 +374,9 @@ mod tests {
         assert!(!c.allow_clipboard, "off until asked for");
         apply(&mut c, SettingKey::Port, "9000").unwrap();
         apply(&mut c, SettingKey::Clipboard, "ON").unwrap();
+        assert!(!c.lock_on_leave);
+        apply(&mut c, SettingKey::Lock, "on").unwrap();
+        assert!(c.lock_on_leave);
         apply(&mut c, SettingKey::WaylandCapture, "portal").unwrap();
         assert_eq!((c.port, c.allow_clipboard, c.wayland_capture.as_str()), (9000, true, "portal"));
         for (key, value) in [(SettingKey::Port, "80"), (SettingKey::Port, "x"), (SettingKey::Port, "70000"), (SettingKey::Clipboard, "maybe"), (SettingKey::WaylandCapture, "kms")] {

@@ -259,7 +259,7 @@ export class Phone {
     footer(true);
     on($('hideFooter'), 'click', () => footer(false));
     on($('pull'), 'click', () => footer(true));
-    for (const [from, to] of [['phoneLeave', 'leave'], ['sheetLeave', 'leave'], ['phoneFull', 'full'], ['sheetFull', 'full'], ['phoneSound', 'sound'], ['sheetSound', 'sound']]) {
+    for (const [from, to] of [['phoneLeave', 'leave'], ['sheetLeave', 'leave'], ['phoneFull', 'full'], ['sheetFull', 'full'], ['phoneSound', 'sound'], ['sheetSound', 'sound'], ['sheetShot', 'shot']]) {
       on($(from), 'click', () => { if (from.startsWith('sheet')) this.sheet(false); $(to).click(); });
     }
     // Phones whose browser shows only videos in full screen (iPhone).
